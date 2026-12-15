@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import asyncio
 import json
-import logging
 import os
 import socket
 import subprocess
@@ -17,6 +16,8 @@ import requests
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from local_mcp_gateway.Logging import Logging
+
 
 class GatewayTestBase(unittest.TestCase):
     HOST = 'mcp-test.example.com'
@@ -28,6 +29,7 @@ class GatewayTestBase(unittest.TestCase):
             return listener.getsockname()[1]
 
     def setUp(self):
+        self._logger = Logging.getLogger(__name__)
         self._temp = tempfile.TemporaryDirectory()
         self.addCleanup(self._temp.cleanup)
         self.directory = Path(self._temp.name)
@@ -68,21 +70,20 @@ class GatewayTestBase(unittest.TestCase):
     def _waitHTTP(self, url, process, logPath, headers=None, verify=True):
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
-            self.assertIsNone(process.poll(), f'Process exited: {logPath.read_text(encoding="utf-8")}')
+            if process is not None:
+                self.assertIsNone(process.poll(), f'Process exited: {logPath.read_text(encoding="utf-8")}')
             try:
                 with requests.get(url, headers=headers, timeout=0.5, verify=verify) as response:
                     return response.status_code
             except requests.ConnectionError as error:
-                self._logger().debug('Waiting for HTTP readiness: %s', type(error).__name__)
+                self._logger.debug('Waiting for HTTP readiness: %s', type(error).__name__)
             except requests.Timeout as error:
-                self._logger().debug('Waiting for HTTP readiness: %s', type(error).__name__)
+                self._logger.debug('Waiting for HTTP readiness: %s', type(error).__name__)
 
             time.sleep(0.05)
 
-        self.fail(f'HTTP endpoint did not become ready: {logPath.read_text(encoding="utf-8")}')
-
-    def _logger(self):
-        return logging.getLogger(__name__)
+        log = logPath.read_text(encoding='utf-8') if logPath.exists() else 'No runtime log'
+        self.fail(f'HTTP endpoint did not become ready: {log}')
 
     def _stopProcess(self, process):
         if process.poll() is not None:
@@ -91,13 +92,13 @@ class GatewayTestBase(unittest.TestCase):
         try:
             self._descendants.extend(psutil.Process(process.pid).children(recursive=True))
         except psutil.NoSuchProcess as error:
-            self._logger().debug('Process exited before descendant inspection: %s', type(error).__name__)
+            self._logger.debug('Process exited before descendant inspection: %s', type(error).__name__)
 
         process.terminate()
         try:
             process.wait(timeout=8)
         except subprocess.TimeoutExpired as error:
-            self._logger().warning('Process did not terminate: %s', type(error).__name__)
+            self._logger.warning('Process did not terminate: %s', type(error).__name__)
             process.kill()
             process.wait(timeout=5)
 
@@ -111,7 +112,7 @@ class GatewayTestBase(unittest.TestCase):
             try:
                 descendant.kill()
             except psutil.NoSuchProcess as error:
-                self._logger().debug('Descendant already stopped: %s', type(error).__name__)
+                self._logger.debug('Descendant already stopped: %s', type(error).__name__)
 
         _gone, alive = psutil.wait_procs(self._descendants, timeout=8)
         self.assertFalse(alive, 'Test subprocess descendants must terminate')

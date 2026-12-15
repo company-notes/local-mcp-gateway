@@ -31,26 +31,53 @@ jobs:
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_REVISION"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install . -r REQUIREMENTS_TEST.txt "pyinstaller>=6.12,<7"
       - name: Source scenario tests
         run: python -m unittest discover -s tests -p "*Test.py" -v
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        run: choco install nsis --yes --no-progress
       - name: Build standalone executables
         run: python scripts/Build.py
       - name: Packaged runtime scenario tests
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           binary="$PWD/dist/mcp-gateway"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            binary="$binary.exe"
-          fi
           "$binary" --version
           export LOCAL_MCP_GATEWAY_TEST_BINARY="$binary"
           python -m unittest discover -s tests -p "*Test.py" -v
+      - name: Installed Windows runtime scenario tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'Local MCP Gateway'
+          $setup = Start-Process -FilePath "$PWD/dist/mcp-gateway-setup.exe" -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup failed: $($setup.ExitCode)" }
+          $env:LOCAL_MCP_GATEWAY_TEST_BINARY = Join-Path $installDir 'mcp-gateway.exe'
+          $env:LOCAL_MCP_GATEWAY_TEST_SERVICE = '1'
+          try {
+            & $env:LOCAL_MCP_GATEWAY_TEST_BINARY --version
+            if ($LASTEXITCODE -ne 0) { throw 'Installed executable failed' }
+            python -m unittest discover -s tests -p "*Test.py" -v
+            if ($LASTEXITCODE -ne 0) { throw 'Installed runtime tests failed' }
+          } finally {
+            $uninstall = Start-Process -FilePath (Join-Path $installDir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+            if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed: $($uninstall.ExitCode)" }
+            if (Test-Path (Join-Path $installDir 'mcp-gateway.exe')) { throw 'Installed executable remains' }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: mcp-gateway-${{ matrix.os }}
-          path: dist/mcp-gateway*
+          path: |
+            dist/mcp-gateway
+            dist/mcp-gateway-setup.exe
           if-no-files-found: error

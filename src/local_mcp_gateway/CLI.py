@@ -115,8 +115,8 @@ class CLI:
 
     @classmethod
     def start(cls, args, directory):
-        settings, registry = cls._context(directory)
         Logging.configure(directory.logPath)
+        settings, registry = cls._context(directory)
         Gateway(settings, registry).run()
 
     @classmethod

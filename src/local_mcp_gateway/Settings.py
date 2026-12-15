@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
-import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path

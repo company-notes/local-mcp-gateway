@@ -2,7 +2,6 @@
 import csv
 import os
 import plistlib
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -93,14 +92,19 @@ class MacServiceManager(ServiceManager):
 
 
 class WindowsServiceManager(ServiceManager):
-    _TASK = 'Local MCP Gateway'
+    _TASK_PREFIX = 'Local-MCP-Gateway-'
 
     def _userSID(self):
         result = self._run('whoami', '/user', '/fo', 'csv', '/nh', capture_output=True)
         return next(csv.reader(result.stdout.strip().splitlines()))[1]
 
+    def __init__(self, directory):
+        super().__init__(directory)
+        self._sid = self._userSID()
+        self._taskName = self._TASK_PREFIX + self._sid
+
     def _buildTask(self):
-        sid = self._userSID()
+        sid = self._sid
         root = ET.Element('Task', {'version': '1.2', 'xmlns': 'http://schemas.microsoft.com/windows/2004/02/mit/task'})
         triggers = ET.SubElement(root, 'Triggers')
         trigger = ET.SubElement(triggers, 'LogonTrigger')
@@ -124,15 +128,25 @@ class WindowsServiceManager(ServiceManager):
         ET.SubElement(action, 'Arguments').text = subprocess.list2cmdline(self._command[1:])
         return root
 
+    def uninstall(self):
+        script = f"""
+$ErrorActionPreference = 'Stop'
+$task = Get-ScheduledTask | Where-Object {{ $_.TaskName -eq '{self._taskName}' -and $_.TaskPath -eq '\\' }}
+if ($null -ne $task) {{
+    if ($task.State -eq 'Running') {{
+        Stop-ScheduledTask -InputObject $task
+    }}
+    Unregister-ScheduledTask -InputObject $task -Confirm:$false
+}}
+"""
+        self._run('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script)
+
     def install(self):
+        self.uninstall()
         task = self._buildTask()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'Task.xml'
             ET.ElementTree(task).write(path, encoding='utf-16', xml_declaration=True)
-            self._run('schtasks', '/Create', '/TN', self._TASK, '/XML', str(path), '/F')
+            self._run('schtasks', '/Create', '/TN', self._taskName, '/XML', str(path), '/F')
 
-        self._run('schtasks', '/Run', '/TN', self._TASK)
-
-    def uninstall(self):
-        self._run('schtasks', '/End', '/TN', self._TASK)
-        self._run('schtasks', '/Delete', '/TN', self._TASK, '/F')
+        self._run('schtasks', '/Run', '/TN', self._taskName)

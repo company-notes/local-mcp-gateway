@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """A live HTTP MCP fixture with JSON and streaming responses."""
 import asyncio
-import json
 import sys
 from pathlib import Path
 

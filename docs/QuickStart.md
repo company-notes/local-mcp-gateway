@@ -4,7 +4,9 @@ This guide describes the first implementation's CLI and executable deployment. R
 
 ## Install and configure
 
-Install from a checkout using Python 3.11 or later:
+On Windows, download the setup executable from a successful [build workflow](https://github.com/company-notes/local-mcp-gateway/actions/workflows/Build.yml). Setup installs the console and windowless launchers in a shared runtime under the current user's LocalAppData Programs directory. Run the installed console executable by its full path or add its installation directory to PATH. Setup preserves the private configuration and registry; reinstalling removes the previous background task, which can be reinstalled after configuration.
+
+For source development, install from a checkout using Python 3.11 or later:
 
 ```bash
 python -m pip install .
@@ -12,7 +14,7 @@ mcp-gateway configure --public-url https://mcp-pc01.example.com
 mcp-gateway start
 ```
 
-Choose your own HTTPS origin and configure its tunnel as described in [Deployment](Deployment.md). The gateway listens on 127.0.0.1:9000 by default. It validates the configured public Host header. The gateway can also be built as an independent executable using `python -m pip install . pyinstaller` and `python scripts/Build.py`. Keep the resulting executable in a permanent installation directory. On Windows, retain both the console executable and the background executable in the same directory.
+Choose your own HTTPS origin and configure its tunnel as described in [Deployment](Deployment.md). The gateway listens on 127.0.0.1:9000 by default. It validates the configured public Host header. The gateway can also be built using `python -m pip install . pyinstaller` and `python scripts/Build.py`. Windows builds additionally require NSIS and produce `mcp-gateway-setup.exe`; Linux and macOS produce standalone executables. Keep a standalone executable in a permanent installation directory before registering its background service.
 
 ## Publish a local MCP
 

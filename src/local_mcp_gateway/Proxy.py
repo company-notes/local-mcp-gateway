@@ -53,7 +53,8 @@ class Proxy:
                 transferred += len(chunk)
                 if transferred > limit:
                     self._logger.warning('Upstream response exceeded the size limit')
-                    request.transport.close()
+                    if request.transport is not None:
+                        request.transport.close()
                     return response
 
                 await response.write(chunk)
