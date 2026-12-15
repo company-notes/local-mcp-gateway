@@ -1,0 +1,56 @@
+name: Test and build
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Select Git object format
+        shell: bash
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          case "${#EXPECTED_REVISION}" in
+            40) echo "GIT_DEFAULT_HASH=sha1" >> "$GITHUB_ENV" ;;
+            64) echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install . -r REQUIREMENTS_TEST.txt "pyinstaller>=6.12,<7"
+      - name: Source scenario tests
+        run: python -m unittest discover -s tests -p "*Test.py" -v
+      - name: Build standalone executables
+        run: python scripts/Build.py
+      - name: Packaged runtime scenario tests
+        shell: bash
+        run: |
+          binary="$PWD/dist/mcp-gateway"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            binary="$binary.exe"
+          fi
+          "$binary" --version
+          export LOCAL_MCP_GATEWAY_TEST_BINARY="$binary"
+          python -m unittest discover -s tests -p "*Test.py" -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-gateway-${{ matrix.os }}
+          path: dist/mcp-gateway*
+          if-no-files-found: error
