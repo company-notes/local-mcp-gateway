@@ -22,7 +22,7 @@ flowchart LR
     Provision -->|Public hostname / issuer / device identity| GW
 ```
 
-The service operator owns the Cloudflare account and domain and manages device tunnel creation, maintenance, and revocation. Each customer device receives only its own Tunnel Token and gateway configuration. The Cloudflare management API token, used to create and configure cloud resources, remains in the operator's secret store.
+The service operator owns the Cloudflare account and domain and manages device tunnel creation, maintenance, and revocation through the Cloudflare dashboard, API, or an existing provisioning system. The gateway executable consumes the resulting public URL; it requires no Cloudflare management credentials. Each customer device receives only its own Tunnel Token and gateway configuration. The Cloudflare management API token, used to create and configure cloud resources, remains in the operator's secret store.
 
 ## 2. One-time preparation
 
@@ -35,7 +35,7 @@ The service operator owns the Cloudflare account and domain and manages device t
 
 1. Create the customer and device record in the operator's management system. Generate a persistent device ID that contains no personal information. Look up or create a dedicated remotely-managed tunnel using a deterministic name derived from the device ID.
 2. Configure the tunnel's public hostname and its ingress (incoming routing configuration) to `http://127.0.0.1:9000`, ending the ingress configuration with a catch-all HTTP 404 rule. Create the corresponding proxied DNS CNAME pointing to the tunnel's `<tunnel-uuid>.cfargotunnel.com` address. Follow the [official API provisioning guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/) for the API formats.
-3. Install the gateway and configure the device ID, public hostname, OAuth issuer, resource limits, and local storage location. Initialize it according to [Authentication and Security](Security.md). Run the gateway as a persistent service using the platform's service manager, with automatic startup and restart on failure.
+3. Install and configure the gateway according to [Quick Start](QuickStart.md) and [Authentication and Security](Security.md). Install its user-level background service through the documented CLI. The operator retains the device identity in its provisioning record; the gateway uses the configured public origin as its resource namespace.
 4. Obtain the device-specific Tunnel Token from Cloudflare and deliver it securely to the device. Install cloudflared for the target platform and use the official service installation command with the appropriate administrator privileges:
 
    ```bash

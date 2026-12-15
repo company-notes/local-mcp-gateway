@@ -6,7 +6,7 @@ This document translates the [overall architecture](README.md) into deliverable 
 
 ```mermaid
 flowchart TD
-    A["Persistent local gateway<br/>Registry + protected IPC"]
+    A["Persistent local gateway<br/>Registry + protected local CLI"]
     B["HTTP Reverse Proxy<br/>Streamable HTTP / SSE"]
     C["Service-level authorization<br/>OAuth / Bearer / Auditing"]
     D["Cloudflare provisioning<br/>One tunnel per device"]
@@ -16,10 +16,10 @@ flowchart TD
 
 | Workstream | Completion criteria |
 |---|---|
-| Gateway core | Persistent service, durable registry, CLI/IPC, service updates and disablement |
+| Gateway core | Persistent service, durable registry, CLI, service updates and disablement |
 | HTTP data plane | Arbitrary local Streamable HTTP MCP servers can connect through registration, with correct streaming and error semantics |
 | Authentication and authorization | Shared OAuth authorization, bearer access, cross-service isolation, revocation, quotas, and security logs |
-| Deployment | Automated Named Tunnel, DNS, cloudflared, and gateway service configuration, including recovery and retirement workflows |
+| Deployment | Named Tunnel, DNS, cloudflared, and gateway service configuration, including recovery and retirement workflows |
 | Integration | Validate generality using custom and third-party MCP servers, and verify OAuth compatibility with real target cloud AI clients |
 
 Use mature HTTP proxy, persistent storage, OAuth/token validation libraries, and Cloudflare API SDKs. Select the implementation language, framework, and identity provider based on cross-platform deployment, maintainability, and protocol compatibility. Record the selected contracts in their authoritative documents.
@@ -30,16 +30,28 @@ Use mature HTTP proxy, persistent storage, OAuth/token validation libraries, and
 |---|---|
 | Registration | Two unrelated HTTP MCP servers on different ports; create, update, delete; idempotent re-registration; conflicting names; restart recovery. |
 | Stable URLs | Public URLs remain unchanged after port changes, gateway restarts, cloudflared restarts, network changes, and multi-day offline periods. |
-| Generality | Register a third-party HTTP MCP through the CLI without modifying its source code; custom MCP servers can register through authorized IPC. |
+| Generality | Register a third-party HTTP MCP through the CLI without modifying its source code; custom MCP servers can register through the authorized local CLI. |
 | MCP transport | Initialization, tools/list, tools/call, notifications, JSON responses, SSE, session IDs, GET/POST/DELETE, and error statuses for the tested protocol versions. |
 | Streaming | SSE events arrive promptly; concurrent services work; slow clients, timeouts, and cancellation release resources; screenshots and larger responses work. |
 | OAuth | Metadata discovery, client registration, PKCE, resource/audience, consent, token expiry, refresh, and revocation, verified with actual target AI clients. |
 | Bearer | Correct service tokens work; expired, revoked, cross-device, and cross-service tokens are rejected; rotation invalidates the previous token. |
-| Trust boundaries | Reject unauthorized requests and spoofed Host/Origin; public routes cannot reach management IPC; test SSRF, path traversal, forged forwarding headers, and direct local access risks. |
+| Trust boundaries | Reject unauthorized requests and spoofed Host/Origin; public routes cannot reach registry management; test SSRF, path traversal, forged forwarding headers, and direct local access risks. |
 | Resources | Request, response, and concurrency limits are enforced; long SSE streams leave capacity for ordinary calls; overload and cancellation do not trigger duplicate tool execution. |
 | Operations | New-device provisioning, failure retries, token rotation, device reinstallation and retirement; account resources and costs are traceable. |
 
-## 3. Delivery requirements
+## 3. Development and test commands
+
+The test suite uses the actual CLI, subprocesses, live HTTP services, a persistent SQLite registry, and an MCP SDK client/server. The focused scenario is `tests/CoreFlowTest.py`. Run it on each code change; run the complete suite for releases and refactors:
+
+```bash
+python -m pip install . -r REQUIREMENTS_TEST.txt
+python -m unittest tests.CoreFlowTest -v
+python -m unittest discover -s tests -p "*Test.py" -v
+```
+
+Production and test code use CamelCase module names, camelCase identifiers, consistent acronym casing, encapsulated responsibilities, DRY shared helpers, fail-fast error handling, and English comments. Use integer enum members for internal states and snake_case for persisted JSON keys. Keep logical code phases visually separated with a single blank line. For each reproduced defect, add a regression scenario, confirm the failure, fix the cause, and rerun the same test and surrounding suite. Test the installed executable as well as the source runtime. Keep test credentials isolated from production.
+
+## 4. Delivery requirements
 
 - Automated unit tests cover the registry, routing, token validation, and policies.
 - Local integration tests use at least two independent HTTP MCP servers and include SSE and failure scenarios.

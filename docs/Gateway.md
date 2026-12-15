@@ -12,12 +12,12 @@ sequenceDiagram
     participant M as Local MCP
     participant A as Cloud AI
     D->>M: Start Streamable HTTP server
-    D->>G: Register name and endpoint through local management interface
-    G->>G: Validate management permissions, target, and name
-    G->>R: Persist service configuration
-    G-->>D: Stable public endpoint
+    D->>R: Register name and endpoint through local CLI
+    R->>R: Validate target and persist service configuration
+    R-->>D: Stable public endpoint
     D->>A: Configure MCP URL and authorize access
     A->>G: Send authorized HTTP request through tunnel
+    G->>R: Resolve current service configuration
     G->>G: Check permissions, apply limits, select route
     G->>M: Forward to registered endpoint
     M-->>G: HTTP JSON or SSE response
@@ -30,7 +30,7 @@ Public MCP endpoints follow the pattern `https://<device-hostname>/<service-name
 
 Service names are unique within a device. The URL is determined by the configured public hostname and service name. The registry persists the name, identity, and route; the port is an updatable upstream connection property. Re-registering an existing service requires an authorized administrator to update the existing record. Conflicting or competing registrations are rejected explicitly. When a service is deleted, retain its identity revocation information so that existing grants cannot accidentally apply to a new service.
 
-Each registry record contains at least:
+Each registry record contains the following logical fields:
 
 | Field | Description |
 |---|---|
@@ -41,27 +41,15 @@ Each registry record contains at least:
 | access_policy | Reference to authorization settings, defined in [Authentication and Security](Security.md) |
 | upstream_credential_ref | Optional reference to upstream credentials held in the local secret store |
 
-Health status (online/offline) reflects connection results or inexpensive health checks and remains separate from persistent registration. A stopped service retains its registration and resumes with the same URL. Health checks must avoid invoking tools that have side effects.
+Service availability is determined by upstream connection results and remains separate from persistent registration. A stopped service retains its registration and resumes with the same URL. Health checks must avoid invoking tools that have side effects.
 
 ## 3. Local management interface
 
-The CLI provides a shared registration interface for developers and third-party services. The CLI communicates with the gateway through IPC (Inter-Process Communication), using a Unix domain socket or Windows named pipe with operating-system access controls. Registration, update, and deletion operations require local administrator authorization.
+The CLI provides a shared registration interface for developers and third-party services. The gateway and CLI run under the same authorized operating-system user and access a private local data directory. SQLite transactions coordinate concurrent updates. This also lets an existing service register by invoking the CLI without importing gateway code. The public HTTP router exposes only registered MCP resources and OAuth metadata.
 
-Target CLI contract (interface specification to be implemented):
+Registration returns the service ID, name, public endpoint, enabled status, and OAuth configuration as JSON. Repeating an identical registration is idempotent; changing an endpoint uses the explicit update operation. The gateway reads current registry entries for incoming requests, so successful configuration updates take effect without restarting it. Store upstream credentials in a private credential file, separate from the registry. See [Quick Start](QuickStart.md) for the CLI and service management commands.
 
-```bash
-mcp-gateway start --port 9000
-
-mcp-gateway register android http://127.0.0.1:3001/mcp
-mcp-gateway register system http://127.0.0.1:3002/mcp
-mcp-gateway list
-mcp-gateway update android http://127.0.0.1:5001/mcp
-mcp-gateway unregister system
-```
-
-Registration returns the service ID, name, public endpoint, enabled status, and health status, with a machine-readable JSON output option. Custom MCP servers can register automatically through the same IPC contract; administrators can register third-party MCP servers using the CLI. Registration requires approval by an authorized administrator. Operations are idempotent: repeating the same operation produces a consistent result.
-
-Use persistent local storage, such as SQLite (an embedded database), with transactions for consistent registry updates. The gateway loads existing records on startup and applies successful configuration updates immediately. Store credentials in the operating system's secure storage or a dedicated secret store with restricted permissions.
+An OS-protected IPC (Inter-Process Communication) adapter may later expose the same management contract to applications that need a separate process identity. The registry remains the single source of truth.
 
 ## 4. HTTP routing contract
 

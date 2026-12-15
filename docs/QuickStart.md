@@ -65,10 +65,4 @@ Register eligible resources and customer grants at the authorization server befo
 
 ## Verify locally
 
-```bash
-python -m pip install . -r REQUIREMENTS_TEST.txt
-python -m unittest tests.CoreFlowTest -v
-python -m unittest discover -s tests -p "*Test.py" -v
-```
-
-The scenario suite runs the actual CLI and gateway processes, an isolated durable registry and live HTTP MCP fixture servers. The build workflow repeats the same suite against the packaged executable. Production rollout also requires real cloud AI, OAuth provider, tunnel and operating-system service installation acceptance tests.
+Follow the [development and test commands](Implementation.md#3-development-and-test-commands). Production rollout requires the [acceptance tests](Implementation.md#2-acceptance-test-matrix), including the actual cloud AI client, authorization provider, and configured tunnel.

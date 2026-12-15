@@ -6,6 +6,6 @@ Local MCP Gateway enables cloud AI applications to securely access MCP servers r
 
 The project serves as shared infrastructure for existing services and customer deployments. The documentation defines the target architecture and standard workflows.
 
-**Start here: [Project purpose and architecture](docs/README.md).**
+**Start here: [Project purpose and architecture](docs/README.md) · [Quick start](docs/QuickStart.md).**
 
 License: [Apache License 2.0](LICENSE).

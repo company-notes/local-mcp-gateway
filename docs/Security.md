@@ -8,7 +8,7 @@ This document defines the trust contract between the gateway, authorization serv
 |---|---|
 | Tunnel Connector | Establishes a Cloudflare connection using a device-specific Tunnel Token. This token is exclusively for connecting to Cloudflare. |
 | Remote MCP Client | Uses an OAuth access token or an administrator-issued service-specific bearer token to call authorized MCP services. |
-| Local Administrator | Manages registry entries, access policies, and credentials through OS-protected IPC. |
+| Local Administrator | Manages registry entries, access policies, and credentials through the CLI and OS-protected local data directory. |
 
 Each identity has its own permissions and revocation mechanism. A Tunnel Token cannot substitute for an MCP access token. Knowing a public URL does not grant permission to operate a service.
 
@@ -49,8 +49,8 @@ PKCE (Proof Key for Code Exchange) protects the authorization code exchange usin
 - Metadata uses the configured canonical resource URL (the unique standard public URL) and lists trusted authorization servers. The authorization service provides RFC 8414 or OIDC discovery metadata.
 - Authorization Code Flow uses PKCE S256, strict redirect URI validation, state, and the resource parameter required by the MCP specification. Access tokens are bound to their designated resource.
 - The gateway verifies token signatures or performs introspection (querying the authorization server for token status), according to the issuer's contract. Validate issuer, audience/resource, expiry, scope, user, device, and service ID permissions. Key rotation, revocation, and cache lifetimes follow the identity service policy.
-- The authorization service receives eligible public resources and customer permissions through an authenticated management workflow. Local ports remain in the local registry. Synchronize the necessary authorization record when registering a service and enable remote authorization after synchronization succeeds. Revocation and deletion must affect existing grants.
-- AI clients requiring interactive sign-in use OAuth. Programmatic clients may use administrator-issued, high-entropy, service-specific bearer tokens with expiry, rotation, and revocation. Store static tokens only as secure hashes and display the secret once at issuance.
+- The authorization service receives eligible public resources and customer permissions through the operator's authenticated management workflow. Local ports remain in the local registry. Provision the public resource and its grants at the authorization server before registering it with OAuth enabled. Revocation and deletion must affect existing grants.
+- AI clients requiring interactive sign-in use OAuth. Programmatic clients may use administrator-issued, high-entropy, service-specific bearer tokens with expiry, rotation, and revocation. Store static tokens only as secure hashes and display the secret once at issuance. The gateway maintains one active static credential per service; issuing a new credential rotates the previous one.
 
 OAuth and static bearer tokens resolve to the same authorization information (principal, device, service_id, scope, expiry). All business requests use a common authorization check. The default authorization unit is an individual MCP service. Services that require tool-level permissions or local approval implement these controls in the business MCP server, ensuring that side-effecting operations receive appropriate oversight.
 
@@ -62,7 +62,7 @@ flowchart LR
     subgraph Local["Managed customer device"]
         Gateway["Gateway public data entry point<br/>Bound to loopback"]
         Admin["Local Administrator"]
-        IPC["OS-protected IPC"]
+        IPC["CLI / OS-protected local storage"]
         R[("Registry")]
         MCP["Local MCP<br/>Loopback / privilege isolation"]
         Admin --> IPC --> R
@@ -71,7 +71,7 @@ flowchart LR
     end
 ```
 
-- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Management IPC remains separate from the public HTTP router.
+- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Registry management uses local OS permissions and remains separate from the public HTTP router.
 - Loopback isolates external networks but cannot protect against untrusted local processes. Highly privileged MCP servers require OS account or process isolation, dedicated local upstream credentials, or permission-protected transport, with appropriate operation confirmation in the business layer. Run the gateway and MCP servers with least privilege.
 - The registry accepts explicitly registered local HTTP endpoints. Parse and validate scheme, host, port, and path; use a loopback allowlist to prevent arbitrary forwarding, SSRF (Server-Side Request Forgery), DNS rebinding (crossing the local security boundary through DNS changes), path traversal, and cross-service routing.
 - Validate Host and Origin against the configured public hostname. Reject untrusted origins when the Origin header is present. Reconstruct upstream Host according to the registered local service configuration. Maintain effective Origin validation at both the gateway and upstream service.
@@ -83,7 +83,7 @@ flowchart LR
 
 Record timestamps, device and service IDs, caller identity, request outcome, latency, transferred data, and request ID. Exclude Authorization headers, cookies, full tool payloads, screenshots, and secrets from default logs. Retention follows the customer's service policy.
 
-Disabling a service immediately blocks new requests and terminates existing streams according to the security policy. Revoking a token or device invalidates existing grants. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](Deployment.md).
+Disabling a service and revoking a token block subsequent requests. An already authorized request may have executed its tool or may still be streaming until its bounded request deadline. For emergency isolation, stop the gateway and revoke the device tunnel; local business services remain responsible for the effects of operations that have already run. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](Deployment.md).
 
 ## 5. Specification references
 

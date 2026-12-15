@@ -21,7 +21,7 @@ flowchart TB
         CF["cloudflared<br/>Persistent tunnel connector"]
         GW["Local MCP Gateway<br/>Authentication, authorization, rate limiting, HTTP routing"]
         REG[("Local Registry<br/>Persistent service registrations")]
-        CLI["Local CLI / protected IPC"]
+        CLI["Local CLI<br/>OS-protected local storage"]
         M1["Android MCP :3001"]
         M2["Internal System MCP :3002"]
         M3["Other MCP :3003"]
@@ -70,7 +70,7 @@ A service restart, local port change, or device IP change preserves the remote c
 
 ## 4. Core design principles
 
-- **Registration-based publishing:** Every published service is managed through the local registry. Existing third-party HTTP MCP servers can be registered through the CLI; custom servers can use the same local management interface.
+- **Registration-based publishing:** Every published service is managed through the local registry. Existing third-party HTTP MCP servers can be registered through the CLI; custom servers can invoke the same local CLI.
 - **Centralized authentication:** The gateway is the security boundary for public MCP endpoints. Business MCP servers implement their local protocol and business logic. Services with their own authentication can use separately configured upstream credentials.
 - **Transport independence:** The gateway exposes an HTTP service. Cloudflare Named Tunnel is the standard deployment transport; its selection and maintenance remain independent of registry, routing, and security logic.
 - **Low maintenance overhead:** Use mature tunnel and OAuth components, with minimal custom code for registration, routing, authorization, and operations.
@@ -82,7 +82,8 @@ A service restart, local port change, or device IP change preserves the remote c
 | Document | Authoritative subject |
 |---|---|
 | This page | Project purpose, terminology, and overall architecture |
-| [Service Registration and HTTP Proxying](Gateway.md) | Registry, CLI/IPC, URL contract, HTTP/SSE compatibility |
+| [Quick Start](QuickStart.md) | Installation and actual CLI usage |
+| [Service Registration and HTTP Proxying](Gateway.md) | Registry, CLI, URL contract, HTTP/SSE compatibility |
 | [Authentication and Security](Security.md) | OAuth, bearer tokens, service authorization, trust boundaries |
 | [Deployment and Operations](Deployment.md) | Cloudflare, device lifecycle, cost, and operations |
 | [Implementation and Acceptance](Implementation.md) | Development tasks, tests, and release criteria |
