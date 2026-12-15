@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: Apache-2.0
+import argparse
+import json
+import sys
+from importlib.metadata import version
+from pathlib import Path
+
+from .Gateway import Gateway
+from .Logging import Logging
+from .Registry import Registry
+from .ServiceManager import ServiceManager
+from .Settings import DataDirectory, Settings
+
+
+class CLI:
+    @classmethod
+    def _parser(cls):
+        parser = argparse.ArgumentParser(description='Local MCP Gateway')
+        parser.add_argument('--version', action='version', version=version('local-mcp-gateway'))
+        parser.add_argument('--data-dir', type=Path, default=DataDirectory.default(), dest='dataDir')
+        commands = parser.add_subparsers(required=True)
+        configure = commands.add_parser('configure')
+        configure.add_argument('--public-url', required=True, dest='publicURL')
+        configure.add_argument('--port', type=int, default=9000)
+        configure.add_argument('--oauth-issuer', dest='oauthIssuer')
+        configure.add_argument('--oauth-introspection-url', dest='oauthIntrospectionURL')
+        configure.add_argument('--oauth-client-id', dest='oauthClientID')
+        configure.add_argument('--oauth-secret-file', dest='oauthSecretFile')
+        configure.set_defaults(handler=cls.configure)
+
+        for name, handler in (('register', cls.register), ('update', cls.update)):
+            command = commands.add_parser(name)
+            command.add_argument('name')
+            command.add_argument('endpoint')
+            command.add_argument('--upstream-secret-file', dest='upstreamSecretFile')
+            if handler == cls.register:
+                command.add_argument('--oauth', action='store_true')
+
+            command.set_defaults(handler=handler)
+
+        for name, handler in (('enable', cls.enable), ('disable', cls.disable),
+                              ('unregister', cls.unregister), ('token-revoke', cls.revokeToken)):
+            command = commands.add_parser(name)
+            command.add_argument('name')
+            command.set_defaults(handler=handler)
+
+        token = commands.add_parser('token-issue')
+        token.add_argument('name')
+        token.add_argument('--days', type=int, default=90)
+        token.set_defaults(handler=cls.issueToken)
+        commands.add_parser('list').set_defaults(handler=cls.list)
+        commands.add_parser('start').set_defaults(handler=cls.start)
+        service = commands.add_parser('service').add_subparsers(required=True)
+        service.add_parser('install').set_defaults(handler=cls.installService)
+        service.add_parser('uninstall').set_defaults(handler=cls.uninstallService)
+        return parser
+
+    @classmethod
+    def configure(cls, args, directory):
+        secretPath = str(Path(args.oauthSecretFile).expanduser().resolve()) if args.oauthSecretFile else None
+        settings = Settings(args.publicURL, port=args.port, oauthIssuer=args.oauthIssuer,
+                            oauthIntrospectionURL=args.oauthIntrospectionURL,
+                            oauthClientID=args.oauthClientID, oauthSecretFile=secretPath)
+        settings.save(directory)
+        Registry(directory)
+        print('Gateway configured')
+
+    @classmethod
+    def _context(cls, directory):
+        return Settings.load(directory), Registry(directory)
+
+    @classmethod
+    def register(cls, args, directory):
+        settings, registry = cls._context(directory)
+        if args.oauth and not settings.oauthIssuer:
+            raise ValueError('Configure an OAuth issuer before enabling OAuth')
+
+        service = registry.register(args.name, args.endpoint, args.oauth, args.upstreamSecretFile)
+        print(json.dumps(service.describe(settings)))
+
+    @classmethod
+    def update(cls, args, directory):
+        settings, registry = cls._context(directory)
+        service = registry.update(args.name, args.endpoint, args.upstreamSecretFile)
+        print(json.dumps(service.describe(settings)))
+
+    @classmethod
+    def _setEnabled(cls, args, directory, enabled):
+        Registry(directory).setEnabled(args.name, enabled)
+
+    @classmethod
+    def enable(cls, args, directory):
+        cls._setEnabled(args, directory, True)
+
+    @classmethod
+    def disable(cls, args, directory):
+        cls._setEnabled(args, directory, False)
+
+    @classmethod
+    def unregister(cls, args, directory):
+        Registry(directory).unregister(args.name)
+
+    @classmethod
+    def issueToken(cls, args, directory):
+        print(Registry(directory).issueToken(args.name, args.days))
+
+    @classmethod
+    def revokeToken(cls, args, directory):
+        Registry(directory).revokeToken(args.name)
+
+    @classmethod
+    def list(cls, args, directory):
+        settings, registry = cls._context(directory)
+        print(json.dumps([service.describe(settings) for service in registry.list()]))
+
+    @classmethod
+    def start(cls, args, directory):
+        settings, registry = cls._context(directory)
+        Logging.configure(directory.logPath)
+        Gateway(settings, registry).run()
+
+    @classmethod
+    def installService(cls, args, directory):
+        Settings.load(directory)
+        ServiceManager.create(directory).install()
+
+    @classmethod
+    def uninstallService(cls, args, directory):
+        ServiceManager.create(directory).uninstall()
+
+    @classmethod
+    def run(cls):
+        args = cls._parser().parse_args()
+        try:
+            args.handler(args, DataDirectory(args.dataDir))
+        except (OSError, ValueError, RuntimeError) as error:
+            Logging.getLogger(__name__).error('%s', error)
+            return 1
+
+        return 0
+
+
+def main():
+    return CLI.run()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
