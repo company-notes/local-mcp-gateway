@@ -1,93 +1,93 @@
-# 認證、授權與安全邊界
+# Authentication, Authorization, and Trust Boundaries
 
-本文件定義 [整體架構](README.md) 中 Gateway、授權伺服器及本機服務間的信任契約。公開 MCP 可控制客戶電腦，因此安全要求與一般內部 API 同等重要。
+This document defines the trust contract between the gateway, authorization server, and local services in the [overall architecture](README.md). Published MCP servers may control customer devices, so they require security controls appropriate for internal APIs.
 
-## 1. 三種獨立身份
+## 1. Three independent identities
 
-| 身份 | 責任與憑證 |
+| Identity | Responsibility and credentials |
 |---|---|
-| Tunnel Connector（連接器） | 以裝置專屬 Cloudflare Tunnel Token 建立連線。這個 Token 只用於連接 Cloudflare。 |
-| 遠端 MCP Client | 使用 OAuth 發放的 Access Token，或管理者發放的服務專屬 Bearer Token，呼叫獲授權的 MCP。 |
-| 本機管理者 | 透過受 OS 權限保護的 IPC 執行 Registry 管理、授權配置及憑證操作。 |
+| Tunnel Connector | Establishes a Cloudflare connection using a device-specific Tunnel Token. This token is exclusively for connecting to Cloudflare. |
+| Remote MCP Client | Uses an OAuth access token or an administrator-issued service-specific bearer token to call authorized MCP services. |
+| Local Administrator | Manages registry entries, access policies, and credentials through OS-protected IPC. |
 
-每種身份有各自的權限與撤銷機制。Tunnel Token 無法替代 MCP Access Token；知道公開網址也不構成操作授權。
+Each identity has its own permissions and revocation mechanism. A Tunnel Token cannot substitute for an MCP access token. Knowing a public URL does not grant permission to operate a service.
 
-## 2. OAuth 與 Bearer 的共用模型
+## 2. Shared OAuth and bearer authentication model
 
-OAuth 授權伺服器（Authorization Server）負責使用者登入、授權同意和 Token 發放；Gateway 作為 Resource Server（受保護資源伺服器），負責驗證 Access Token 並執行服務級存取政策。
+The OAuth Authorization Server handles user sign-in, consent, and token issuance. The gateway acts as a Resource Server (a server protecting access to a resource), validating access tokens and enforcing service-level access policies.
 
-標準架構由共用的雲端 OAuth 授權服務提供身份驗證與 Token 發放。選用成熟的 OAuth/OIDC 實作或既有身份服務，配置完成後由所有 Gateway 共用。OIDC（OpenID Connect）是在 OAuth 之上提供身份資訊的標準。Gateway 驗證 API Access Token，而不是將 ID Token 當成 API 存取憑證。具體身份提供者在實作時選定，須通過本文件的協定及隔離驗收。
+The standard architecture uses a shared cloud authorization service for identity verification and token issuance. Select a mature OAuth/OIDC implementation or an existing identity service and configure all gateways to use it. OIDC (OpenID Connect) is an identity layer built on OAuth. The gateway validates API access tokens; ID tokens are intended for identity information, not API access. The specific identity provider is selected during implementation and must pass the protocol and isolation acceptance criteria in this document.
 
 ```mermaid
 sequenceDiagram
     participant C as MCP Client
     participant G as Gateway / Resource Server
-    participant A as 共用 Authorization Server
-    participant U as 使用者
-    C->>G: 請求服務 Endpoint
+    participant A as Shared Authorization Server
+    participant U as User
+    C->>G: Request service endpoint
     G-->>C: 401 + WWW-Authenticate
-    C->>G: 讀取 Protected Resource Metadata
-    G-->>C: canonical resource + authorization server
-    C->>A: 發現授權設定及註冊 Client
+    C->>G: Read Protected Resource Metadata
+    G-->>C: Canonical resource + authorization server
+    C->>A: Discover authorization settings and register client
     C->>A: Authorization Code + PKCE / resource
-    A->>U: 登入及核准服務存取
-    U-->>A: 授權
+    A->>U: Sign in and approve service access
+    U-->>A: Grant consent
     A-->>C: Authorization Code
-    C->>A: Code + verifier 換取 Token
-    A-->>C: Access Token / 適用的 Refresh Token
+    C->>A: Exchange code + verifier
+    A-->>C: Access Token / applicable Refresh Token
     C->>G: Authorization: Bearer ACCESS_TOKEN
-    G->>G: 驗證 Token 和服務權限
-    G-->>C: 代理 MCP 回應
+    G->>G: Validate token and service permissions
+    G-->>C: Proxy MCP response
 ```
 
-PKCE（Proof Key for Code Exchange）透過一次性驗證值保護授權碼交換。Protected Resource Metadata 是公開的 JSON 文件，告知 MCP Client 哪個授權伺服器保護目前服務。
+PKCE (Proof Key for Code Exchange) protects the authorization code exchange using a one-time verifier. Protected Resource Metadata is a public JSON document that tells MCP clients which authorization server protects the resource.
 
-### OAuth 實作契約
+### OAuth implementation contract
 
-- 遵循 MCP Authorization 規格與 OAuth 2.1；支援目標 AI Client 所需的 Client 註冊方式（預先註冊、Client ID Metadata Documents 或 Dynamic Client Registration，依實際相容性驗收）。
-- 未授權請求回傳 HTTP 401，`WWW-Authenticate: Bearer resource_metadata="..."` 指向該服務的 RFC 9728 Protected Resource Metadata。以 `https://mcp-pc01.example.com/android/mcp` 為例，路徑式 metadata 為 `https://mcp-pc01.example.com/.well-known/oauth-protected-resource/android/mcp`。公開 metadata 只包含協定探索需要的資訊。
-- Metadata 使用配置中的 canonical resource URL（唯一標準公開網址），列出可信任的 Authorization Server；授權服務提供 RFC 8414 或 OIDC discovery metadata。
-- Authorization Code Flow 使用 PKCE S256、嚴格驗證 redirect URI、state，按 MCP 規格傳遞 resource 參數。Access Token 與指定資源綁定。
-- Gateway 按發行者規格驗證簽章或使用 introspection（向授權伺服器查詢 Token 狀態），檢查 issuer、audience/resource、有效期限、scope、使用者及裝置與 Service ID 權限。金鑰更新、撤銷及快取期限須配合身份服務策略。
-- 授權服務透過受驗證的管理流程獲得可授權的公開資源與客戶權限；本機 Port 留在 Local Registry。新增服務時同步必要的授權記錄，完成後才啟用遠端授權。撤銷與刪除的效果須涵蓋既有授權。
-- 需要互動登入的 AI Client 使用 OAuth。程式化 Client 可使用管理者發放的高熵、服務專屬 Bearer Token，支援期限、輪替及撤銷。靜態 Token 僅以安全雜湊儲存，憑證只在發放時顯示一次。
+- Follow the MCP Authorization specification and OAuth 2.1. Support the client registration mechanisms required by the target AI clients: pre-registration, Client ID Metadata Documents, or Dynamic Client Registration, as established by compatibility testing.
+- An unauthenticated request returns HTTP 401 with a `WWW-Authenticate: Bearer resource_metadata="..."` challenge pointing to the service's RFC 9728 Protected Resource Metadata. For `https://mcp-pc01.example.com/android/mcp`, the path-specific metadata URL is `https://mcp-pc01.example.com/.well-known/oauth-protected-resource/android/mcp`. Public metadata contains only the information required for protocol discovery.
+- Metadata uses the configured canonical resource URL (the unique standard public URL) and lists trusted authorization servers. The authorization service provides RFC 8414 or OIDC discovery metadata.
+- Authorization Code Flow uses PKCE S256, strict redirect URI validation, state, and the resource parameter required by the MCP specification. Access tokens are bound to their designated resource.
+- The gateway verifies token signatures or performs introspection (querying the authorization server for token status), according to the issuer's contract. Validate issuer, audience/resource, expiry, scope, user, device, and service ID permissions. Key rotation, revocation, and cache lifetimes follow the identity service policy.
+- The authorization service receives eligible public resources and customer permissions through an authenticated management workflow. Local ports remain in the local registry. Synchronize the necessary authorization record when registering a service and enable remote authorization after synchronization succeeds. Revocation and deletion must affect existing grants.
+- AI clients requiring interactive sign-in use OAuth. Programmatic clients may use administrator-issued, high-entropy, service-specific bearer tokens with expiry, rotation, and revocation. Store static tokens only as secure hashes and display the secret once at issuance.
 
-OAuth Token 與靜態 Bearer Token 最終解析為相同的授權資訊（principal、device、service_id、scope、expiry）。所有業務請求共用同一授權檢查。授權單位預設為單一 MCP 服務；需要 Tool 層級權限或本機操作確認的服務由業務 MCP 執行，確保有副作用的操作得到適當控制。
+OAuth and static bearer tokens resolve to the same authorization information (principal, device, service_id, scope, expiry). All business requests use a common authorization check. The default authorization unit is an individual MCP service. Services that require tool-level permissions or local approval implement these controls in the business MCP server, ensuring that side-effecting operations receive appropriate oversight.
 
-## 3. 本機信任邊界
+## 3. Local trust boundary
 
 ```mermaid
 flowchart LR
-    Internet["遠端 Client"] -->|HTTPS + Access Token| Gateway
-    subgraph Local["受管理的客戶電腦"]
-        Gateway["Gateway 公開資料入口<br/>僅綁定 loopback"]
-        Admin["本機管理者"]
-        IPC["受 OS 權限保護的 IPC"]
+    Internet["Remote Client"] -->|HTTPS + Access Token| Gateway
+    subgraph Local["Managed customer device"]
+        Gateway["Gateway public data entry point<br/>Bound to loopback"]
+        Admin["Local Administrator"]
+        IPC["OS-protected IPC"]
         R[("Registry")]
-        MCP["Local MCP<br/>loopback / 權限隔離"]
+        MCP["Local MCP<br/>Loopback / privilege isolation"]
         Admin --> IPC --> R
         R --> Gateway
-        Gateway -->|已授權的請求| MCP
+        Gateway -->|Authorized request| MCP
     end
 ```
 
-- Gateway 與 Local MCP 預設綁定 loopback（127.0.0.1 或 ::1）。Cloudflare Ingress 只指向 Gateway；管理 IPC 永遠獨立於公開 HTTP Router。
-- Loopback 只能隔離外部網路，無法防止不可信本機程序。具備高權限操作的 MCP 應使用 OS 帳號／程序隔離、本機專屬上游憑證或受權限保護的傳輸，並在業務層做必要的操作確認。Gateway 與 MCP 以最小權限執行。
-- Registry 只接受明確登記的本機 HTTP Endpoint；解析並驗證 scheme、host、port、path，使用 loopback allowlist，防止任意目標轉發、SSRF（伺服器端請求偽造）、DNS rebinding（利用 DNS 變更跨越本機安全邊界）、路徑穿越及跨服務路由。
-- Gateway 根據配置的公開 Hostname 驗證 Host 與 Origin；Origin 存在且不可信時拒絕。上游 Host 依登記的本機服務設定重建；Origin 驗證在 Gateway 和上游保持有效，禁止用關閉驗證解決相容性問題。
-- Gateway 消費外部 Access Token；不直接轉交給業務 MCP。需要上游身份驗證的服務使用單獨配置的 upstream credential，避免 Token passthrough（將原本發給 Gateway 的憑證轉送給另一資源）。
-- 清理客戶端偽造的代理身份標頭，依受信任代理邊界建立必要標頭。所有未列入 Registry 或系統允許清單的 HTTP 路徑預設拒絕。
-- 服務名稱、URL、Session ID 及本機 Port 都是識別或路由資訊；它們不是身份憑證。
+- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Management IPC remains separate from the public HTTP router.
+- Loopback isolates external networks but cannot protect against untrusted local processes. Highly privileged MCP servers require OS account or process isolation, dedicated local upstream credentials, or permission-protected transport, with appropriate operation confirmation in the business layer. Run the gateway and MCP servers with least privilege.
+- The registry accepts explicitly registered local HTTP endpoints. Parse and validate scheme, host, port, and path; use a loopback allowlist to prevent arbitrary forwarding, SSRF (Server-Side Request Forgery), DNS rebinding (crossing the local security boundary through DNS changes), path traversal, and cross-service routing.
+- Validate Host and Origin against the configured public hostname. Reject untrusted origins when the Origin header is present. Reconstruct upstream Host according to the registered local service configuration. Maintain effective Origin validation at both the gateway and upstream service.
+- The gateway consumes external access tokens. Services requiring upstream authentication use separately configured credentials. This prevents token passthrough, where a token issued for the gateway is forwarded to a different resource.
+- Strip spoofable proxy identity headers supplied by clients and establish the required headers within the trusted proxy boundary. Reject HTTP paths outside the registry and system allowlist by default.
+- Service names, URLs, session IDs, and local ports are routing or identification information, not authentication credentials.
 
-## 4. 稽核與撤銷
+## 4. Auditing and revocation
 
-記錄時間、裝置與服務 ID、呼叫者識別、請求結果、耗時、流量及 request ID。預設不記錄 Authorization、Cookie、完整 Tool payload、Screenshot 或秘密內容。記錄保留期限由客戶的服務政策管理。
+Record timestamps, device and service IDs, caller identity, request outcome, latency, transferred data, and request ID. Exclude Authorization headers, cookies, full tool payloads, screenshots, and secrets from default logs. Retention follows the customer's service policy.
 
-服務停用立即阻止新的請求，依安全策略終止既有串流；撤銷 Token 或裝置時使既有授權失效。所有部署提供可操作的撤銷與停用流程，見 [部署與維運](deployment.md)。
+Disabling a service immediately blocks new requests and terminates existing streams according to the security policy. Revoking a token or device invalidates existing grants. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](deployment.md).
 
-## 5. 規格參考
+## 5. Specification references
 
-- [MCP Authorization（2025-11-25 基線）](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+- [MCP Authorization (2025-11-25 baseline)](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [MCP Security Best Practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices)
 - [RFC 9728: OAuth Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728)
 - [RFC 8707: Resource Indicators](https://www.rfc-editor.org/rfc/rfc8707)
