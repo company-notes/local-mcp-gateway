@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
+import logging
 import os
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
+import psutil
 import requests
 
 
@@ -31,6 +33,7 @@ class GatewayTestBase(unittest.TestCase):
         self.baseURL = f'http://127.0.0.1:{self.port}'
         self._gateway = None
         self._processes = []
+        self._descendants = []
         self.addCleanup(self._stopProcesses)
 
         binary = os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY')
@@ -71,12 +74,16 @@ class GatewayTestBase(unittest.TestCase):
         self.fail(f'HTTP endpoint did not become ready: {logPath.read_text(encoding="utf-8")}')
 
     def _logger(self):
-        from logging import getLogger
-        return getLogger(__name__)
+        return logging.getLogger(__name__)
 
     def _stopProcess(self, process):
         if process.poll() is not None:
             return
+
+        try:
+            self._descendants.extend(psutil.Process(process.pid).children(recursive=True))
+        except psutil.NoSuchProcess as error:
+            self._logger().debug('Process exited before descendant inspection: %s', type(error).__name__)
 
         process.terminate()
         try:
@@ -90,6 +97,17 @@ class GatewayTestBase(unittest.TestCase):
         for process in reversed(self._processes):
             self._stopProcess(process)
 
+        for descendant in self._descendants:
+            if not descendant.is_running():
+                continue
+            try:
+                descendant.kill()
+            except psutil.NoSuchProcess as error:
+                self._logger().debug('Descendant already stopped: %s', type(error).__name__)
+
+        gone, alive = psutil.wait_procs(self._descendants, timeout=8)
+        self.assertFalse(alive, 'Test subprocess descendants must terminate')
+
     def startGateway(self):
         self._gateway, logPath = self._spawn([*self._command, '--data-dir', str(self.dataDir), 'start'],
                                              'gateway-process')
@@ -97,6 +115,16 @@ class GatewayTestBase(unittest.TestCase):
 
     def stopGateway(self):
         self._stopProcess(self._gateway)
+
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            with socket.socket() as listener:
+                listener.settimeout(0.2)
+                if listener.connect_ex(('127.0.0.1', self.port)) != 0:
+                    return
+            time.sleep(0.05)
+
+        self.fail('Stopping the gateway must release the listening port; a packaged child may still be running')
 
     def startMCP(self, name, upstreamToken=None):
         port = self.allocatePort()
