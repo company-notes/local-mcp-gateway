@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import asyncio
 import json
 import logging
 import os
@@ -10,8 +11,11 @@ import time
 import unittest
 from pathlib import Path
 
+import httpx
 import psutil
 import requests
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 
 
 class GatewayTestBase(unittest.TestCase):
@@ -38,11 +42,15 @@ class GatewayTestBase(unittest.TestCase):
 
         binary = os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY')
         self._command = [binary] if binary else [sys.executable, '-m', 'local_mcp_gateway.CLI']
-        self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port))
+        self.environment = os.environ.copy()
+        self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port), *self.configurationArgs())
+
+    def configurationArgs(self):
+        return []
 
     def cli(self, *args, expected=0):
         result = subprocess.run([*self._command, '--data-dir', str(self.dataDir), *args],
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True, timeout=30, env=self.environment)
         self.assertEqual(result.returncode, expected, f'CLI {args[0]}: {result.stderr}')
         return result.stdout.strip()
 
@@ -50,19 +58,19 @@ class GatewayTestBase(unittest.TestCase):
         outputPath = self.directory / f'{name}.log'
         output = outputPath.open('w', encoding='utf-8')
         try:
-            process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, env=self.environment)
         finally:
             output.close()
 
         self._processes.append(process)
         return process, outputPath
 
-    def _waitHTTP(self, url, process, logPath, headers=None):
+    def _waitHTTP(self, url, process, logPath, headers=None, verify=True):
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             self.assertIsNone(process.poll(), f'Process exited: {logPath.read_text(encoding="utf-8")}')
             try:
-                with requests.get(url, headers=headers, timeout=0.5) as response:
+                with requests.get(url, headers=headers, timeout=0.5, verify=verify) as response:
                     return response.status_code
             except requests.ConnectionError as error:
                 self._logger().debug('Waiting for HTTP readiness: %s', type(error).__name__)
@@ -105,7 +113,7 @@ class GatewayTestBase(unittest.TestCase):
             except psutil.NoSuchProcess as error:
                 self._logger().debug('Descendant already stopped: %s', type(error).__name__)
 
-        gone, alive = psutil.wait_procs(self._descendants, timeout=8)
+        _gone, alive = psutil.wait_procs(self._descendants, timeout=8)
         self.assertFalse(alive, 'Test subprocess descendants must terminate')
 
     def startGateway(self):
@@ -115,7 +123,9 @@ class GatewayTestBase(unittest.TestCase):
 
     def stopGateway(self):
         self._stopProcess(self._gateway)
+        self.assertGatewayStopped()
 
+    def assertGatewayStopped(self):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             with socket.socket() as listener:
@@ -139,6 +149,31 @@ class GatewayTestBase(unittest.TestCase):
         process, logPath = self._spawn(command, name)
         self._waitHTTP(f'http://127.0.0.1:{port}/health', process, logPath)
         return f'http://127.0.0.1:{port}/mcp/'
+
+    def startSDKMCP(self, name):
+        port = self.allocatePort()
+        fixture = Path(__file__).parent / 'fixtures' / 'SDKServer.py'
+        process, logPath = self._spawn([sys.executable, str(fixture), str(port), name], name)
+        endpoint = f'http://127.0.0.1:{port}/mcp/'
+        self._waitHTTP(endpoint, process, logPath)
+        return endpoint
+
+    async def _callSDKTool(self, name, token):
+        headers = {'Host': self.HOST, 'Authorization': f'Bearer {token}'}
+        async with httpx.AsyncClient(headers=headers, timeout=10, trust_env=False) as client:
+            async with streamable_http_client(f'{self.baseURL}/{name}/mcp', http_client=client) as (reader, writer, _sessionID):
+                async with ClientSession(reader, writer) as session:
+                    await session.initialize()
+                    result = await session.call_tool('identify', {})
+                    self.assertFalse(result.isError, 'MCP SDK tool call should succeed')
+                    return result.content[0].text
+
+    def callSDKTool(self, name, token):
+        return asyncio.run(self._callSDKTool(name, token))
+
+    def releaseStream(self, endpoint):
+        response = requests.post(endpoint.removesuffix('/mcp/') + '/release', timeout=5)
+        self.assertEqual(response.status_code, 204, 'Release the upstream event stream')
 
     def register(self, name, endpoint, *options):
         entry = json.loads(self.cli('register', name, endpoint, *options))

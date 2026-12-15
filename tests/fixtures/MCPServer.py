@@ -11,10 +11,15 @@ from aiohttp import web
 class MCPServer:
     def __init__(self, name, credentialPath=None):
         self._name = name
+        self._streamRelease = asyncio.Event()
         self._token = Path(credentialPath).read_text(encoding='utf-8').strip() if credentialPath else None
 
     async def health(self, request):
         return web.Response(text='ready')
+
+    async def release(self, request):
+        self._streamRelease.set()
+        return web.Response(status=204)
 
     async def handle(self, request):
         expected = f'Bearer {self._token}' if self._token else None
@@ -25,7 +30,7 @@ class MCPServer:
             response = web.StreamResponse(headers={'Content-Type': 'text/event-stream'})
             await response.prepare(request)
             await response.write(b'data: first\n\n')
-            await asyncio.sleep(0.2)
+            await asyncio.wait_for(self._streamRelease.wait(), timeout=8)
             await response.write(b'data: second\n\n')
             await response.write_eof()
             return response
@@ -52,6 +57,7 @@ class MCPServer:
     def run(self, port):
         app = web.Application()
         app.router.add_get('/health', self.health)
+        app.router.add_post('/release', self.release)
         app.router.add_route('*', '/mcp/', self.handle)
         web.run_app(app, host='127.0.0.1', port=port, print=None)
 
