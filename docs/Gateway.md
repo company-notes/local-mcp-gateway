@@ -38,7 +38,7 @@ Each registry record contains at least:
 | name | Service name used in the public path |
 | upstream_endpoint | Complete local HTTP MCP URL, such as http://127.0.0.1:3001/mcp |
 | enabled | Whether remote requests are accepted |
-| access_policy | Reference to authorization settings, defined in [Authentication and Security](security.md) |
+| access_policy | Reference to authorization settings, defined in [Authentication and Security](Security.md) |
 | upstream_credential_ref | Optional reference to upstream credentials held in the local secret store |
 
 Health status (online/offline) reflects connection results or inexpensive health checks and remains separate from persistent registration. A stopped service retains its registration and resumes with the same URL. Health checks must avoid invoking tools that have side effects.
@@ -72,7 +72,7 @@ The gateway uses mature HTTP server and reverse proxy components to provide the 
 - Preserve HTTP methods, JSON-RPC messages, Content-Type, Accept, MCP-Protocol-Version, and relevant MCP session and SSE headers.
 - Forward response data incrementally. SSE (Server-Sent Events) delivers events over a long-lived HTTP response; forwarding must maintain low event latency without buffering the complete response.
 - Handle GET, POST, and protocol-required DELETE requests correctly. Preserve upstream HTTP status codes, necessary response headers, and MCP error semantics.
-- Remove hop-by-hop headers (headers specific to the current HTTP connection) and reconstruct Host, Content-Length, and necessary forwarding information. Follow [Authentication and Security](security.md) for Origin, Authorization, and trusted headers.
+- Remove hop-by-hop headers (headers specific to the current HTTP connection) and reconstruct Host, Content-Length, and necessary forwarding information. Follow [Authentication and Security](Security.md) for Origin, Authorization, and trusted headers.
 - Cancel or release upstream transport resources when the client disconnects. Tool execution may already have produced side effects; the gateway must never automatically retry a tool call whose completion is uncertain.
 - Keep MCP session identifiers associated with the correct service route. Each MCP server retains its own tools, resources, prompts, and application-level session state.
 
@@ -90,7 +90,7 @@ Streamable HTTP is MCP's standard HTTP transport, supporting JSON responses and 
 | Concurrency, rate, or resource limit exceeded | 429, with Retry-After where applicable |
 | Upstream error or timeout | 502 / 504; terminate the stream if the response has already started |
 
-Apply configurable per-service and per-device limits to request rate, concurrent requests, request body size, response body size, stream count, and idle duration. Meter actual data transferred in both directions. Track long-lived SSE streams separately from ordinary requests to reserve capacity for normal tool calls. At the limit, explicitly reject new requests or terminate streams that exceed their allocation. Configure numerical limits according to customer workloads; see [Deployment and Operations](deployment.md) for operational policy.
+Apply configurable per-service and per-device limits to request rate, concurrent requests, request body size, response body size, stream count, and idle duration. Meter actual data transferred in both directions. Track long-lived SSE streams separately from ordinary requests to reserve capacity for normal tool calls. At the limit, explicitly reject new requests or terminate streams that exceed their allocation. Configure numerical limits according to customer workloads; see [Deployment and Operations](Deployment.md) for operational policy.
 
 ## 6. Protocol references
 

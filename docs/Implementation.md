@@ -1,6 +1,6 @@
 # Implementation and Acceptance
 
-This document translates the [overall architecture](README.md) into deliverable development tasks and tests. The authoritative implementation contracts are maintained in [Service Registration and HTTP Proxying](gateway.md), [Authentication and Security](security.md), and [Deployment and Operations](deployment.md). The following is the target implementation plan; completed functionality is established through acceptance tests.
+This document translates the [overall architecture](README.md) into deliverable development tasks and tests. The authoritative implementation contracts are maintained in [Service Registration and HTTP Proxying](Gateway.md), [Authentication and Security](Security.md), and [Deployment and Operations](Deployment.md). The following is the target implementation plan; completed functionality is established through acceptance tests.
 
 ## 1. Development sequence
 

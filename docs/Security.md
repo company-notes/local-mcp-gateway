@@ -83,7 +83,7 @@ flowchart LR
 
 Record timestamps, device and service IDs, caller identity, request outcome, latency, transferred data, and request ID. Exclude Authorization headers, cookies, full tool payloads, screenshots, and secrets from default logs. Retention follows the customer's service policy.
 
-Disabling a service immediately blocks new requests and terminates existing streams according to the security policy. Revoking a token or device invalidates existing grants. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](deployment.md).
+Disabling a service immediately blocks new requests and terminates existing streams according to the security policy. Revoking a token or device invalidates existing grants. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](Deployment.md).
 
 ## 5. Specification references
 

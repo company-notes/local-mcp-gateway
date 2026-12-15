@@ -62,7 +62,7 @@ Each managed device receives a persistent Device ID, one Named Tunnel, and one H
 | Internal System MCP | http://127.0.0.1:3002/mcp | https://mcp-pc01.example.com/system/mcp |
 | Browser MCP | http://127.0.0.1:3003/mcp | https://mcp-pc01.example.com/browser/mcp |
 
-These hostnames, ports, and device names are illustrative. Production deployments follow the naming convention in [Deployment and Operations](deployment.md).
+These hostnames, ports, and device names are illustrative. Production deployments follow the naming convention in [Deployment and Operations](Deployment.md).
 
 After the gateway and cloudflared are installed, a developer starts a local HTTP MCP server, registers it through the local CLI (command-line interface), and receives a stable public URL. The URL is then configured in the cloud AI application. The user authorizes access to the corresponding service, and the gateway protects subsequent requests.
 
@@ -75,17 +75,17 @@ A service restart, local port change, or device IP change preserves the remote c
 - **Transport independence:** The gateway exposes an HTTP service. Cloudflare Named Tunnel is the standard deployment transport; its selection and maintenance remain independent of registry, routing, and security logic.
 - **Low maintenance overhead:** Use mature tunnel and OAuth components, with minimal custom code for registration, routing, authorization, and operations.
 - **Transparent proxying:** Preserve each MCP server's protocol and tool inventory. Operate primarily at the HTTP layer so that MCP servers remain independent.
-- **Secure defaults:** Remote business requests require authorization by default. The local management interface is isolated from the public HTTP entry point. See [Authentication and Security](security.md) for the complete security contract.
+- **Secure defaults:** Remote business requests require authorization by default. The local management interface is isolated from the public HTTP entry point. See [Authentication and Security](Security.md) for the complete security contract.
 
 ## 5. Documentation map
 
 | Document | Authoritative subject |
 |---|---|
 | This page | Project purpose, terminology, and overall architecture |
-| [Service Registration and HTTP Proxying](gateway.md) | Registry, CLI/IPC, URL contract, HTTP/SSE compatibility |
-| [Authentication and Security](security.md) | OAuth, bearer tokens, service authorization, trust boundaries |
-| [Deployment and Operations](deployment.md) | Cloudflare, device lifecycle, cost, and operations |
-| [Implementation and Acceptance](implementation.md) | Development tasks, tests, and release criteria |
+| [Service Registration and HTTP Proxying](Gateway.md) | Registry, CLI/IPC, URL contract, HTTP/SSE compatibility |
+| [Authentication and Security](Security.md) | OAuth, bearer tokens, service authorization, trust boundaries |
+| [Deployment and Operations](Deployment.md) | Cloudflare, device lifecycle, cost, and operations |
+| [Implementation and Acceptance](Implementation.md) | Development tasks, tests, and release criteria |
 
 Documentation records durable design contracts and standard operating procedures. Define terminology on first use and introduce the architecture before its details. Maintain each subject in a single authoritative document and link to it elsewhere. Update the corresponding documentation when the design changes; implementation history belongs in pull requests and Git history.
 

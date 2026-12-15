@@ -35,7 +35,7 @@ The service operator owns the Cloudflare account and domain and manages device t
 
 1. Create the customer and device record in the operator's management system. Generate a persistent device ID that contains no personal information. Look up or create a dedicated remotely-managed tunnel using a deterministic name derived from the device ID.
 2. Configure the tunnel's public hostname and its ingress (incoming routing configuration) to `http://127.0.0.1:9000`, ending the ingress configuration with a catch-all HTTP 404 rule. Create the corresponding proxied DNS CNAME pointing to the tunnel's `<tunnel-uuid>.cfargotunnel.com` address. Follow the [official API provisioning guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/) for the API formats.
-3. Install the gateway and configure the device ID, public hostname, OAuth issuer, resource limits, and local storage location. Initialize it according to [Authentication and Security](security.md). Run the gateway as a persistent service using the platform's service manager, with automatic startup and restart on failure.
+3. Install the gateway and configure the device ID, public hostname, OAuth issuer, resource limits, and local storage location. Initialize it according to [Authentication and Security](Security.md). Run the gateway as a persistent service using the platform's service manager, with automatic startup and restart on failure.
 4. Obtain the device-specific Tunnel Token from Cloudflare and deliver it securely to the device. Install cloudflared for the target platform and use the official service installation command with the appropriate administrator privileges:
 
    ```bash
@@ -44,7 +44,7 @@ The service operator owns the Cloudflare account and domain and manages device t
 
    Treat the token as a secret. Keep it out of public configuration, installer output, and Git. Installation tooling must protect service credential storage and keep the real token out of command history and logs. Each device stores its own token. Follow the [official Cloudflare installation documentation](https://developers.cloudflare.com/tunnel/get-started/) for Windows, Linux, and macOS service or launch agent configuration. Repeated installation updates the existing service state.
 
-5. Confirm that the local gateway is reachable, the tunnel is connected, and the public HTTPS entry point works. Register the first test MCP server using the [service registration workflow](gateway.md). Verify that unauthenticated requests are protected and that an authorized client can initialize MCP and invoke a tool.
+5. Confirm that the local gateway is reachable, the tunnel is connected, and the public HTTPS entry point works. Register the first test MCP server using the [service registration workflow](Gateway.md). Verify that unauthenticated requests are protected and that an authorized client can initialize MCP and invoke a tool.
 6. Deliver the stable MCP URL and applicable authorization method. Subsequent service additions use the local registration workflow and necessary authorization synchronization while sharing the existing hostname and tunnel.
 
 Provisioning steps are idempotent. For transient network or API failures, use bounded exponential backoff with jitter (randomized delay). Reconcile existing resources before retrying to avoid consuming duplicate tunnel capacity.
@@ -70,7 +70,7 @@ Each device consumes one tunnel; capacity depends on the number of provisioned d
 
 Keeping provisioned devices connected for months does not incur the duration charges associated with operating custom Durable Objects. Other Cloudflare services, authorization infrastructure, logging, domain registration, and applicable terms still contribute to deployment cost. Verify capacity using official pricing and actual billing; free tunnel capacity does not imply unlimited traffic or free ancillary services.
 
-Resource limits follow the [HTTP proxy contract](gateway.md). Deployment settings account for ordinary MCP request volume and larger responses, such as screenshots and Base64-encoded data. Start with conservative, configurable device and service quotas and tune them using observations. Monitor request rate, concurrent streams, data transfer, error rate, latency, and device availability.
+Resource limits follow the [HTTP proxy contract](Gateway.md). Deployment settings account for ordinary MCP request volume and larger responses, such as screenshots and Base64-encoded data. Start with conservative, configurable device and service quotas and tune them using observations. Monitor request rate, concurrent streams, data transfer, error rate, latency, and device availability.
 
 ## 6. Replacing the transport layer
 
