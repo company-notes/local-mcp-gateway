@@ -58,6 +58,7 @@ class LinuxServiceManager(ServiceManager):
         self._path.write_text(f'[Unit]\nDescription=Local MCP Gateway\n\n[Service]\nExecStart={command}\n'
                               'Restart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n',
                               encoding='utf-8')
+
         self._run('systemctl', '--user', 'daemon-reload')
         self._run('systemctl', '--user', 'enable', '--now', self._UNIT)
 
@@ -106,26 +107,31 @@ class WindowsServiceManager(ServiceManager):
     def _buildTask(self):
         sid = self._sid
         root = ET.Element('Task', {'version': '1.2', 'xmlns': 'http://schemas.microsoft.com/windows/2004/02/mit/task'})
+
         triggers = ET.SubElement(root, 'Triggers')
         trigger = ET.SubElement(triggers, 'LogonTrigger')
         ET.SubElement(trigger, 'Enabled').text = 'true'
         ET.SubElement(trigger, 'UserId').text = sid
+
         principals = ET.SubElement(root, 'Principals')
         principal = ET.SubElement(principals, 'Principal', {'id': 'Owner'})
         ET.SubElement(principal, 'UserId').text = sid
         ET.SubElement(principal, 'LogonType').text = 'InteractiveToken'
         ET.SubElement(principal, 'RunLevel').text = 'LeastPrivilege'
+
         settings = ET.SubElement(root, 'Settings')
         ET.SubElement(settings, 'MultipleInstancesPolicy').text = 'IgnoreNew'
         ET.SubElement(settings, 'DisallowStartIfOnBatteries').text = 'false'
         ET.SubElement(settings, 'StopIfGoingOnBatteries').text = 'false'
         ET.SubElement(settings, 'ExecutionTimeLimit').text = 'PT0S'
+
         actions = ET.SubElement(root, 'Actions', {'Context': 'Owner'})
         action = ET.SubElement(actions, 'Exec')
         executable = Path(self._command[0])
         background = executable.with_name('mcp-gateway-background.exe' if getattr(sys, 'frozen', False) else 'pythonw.exe')
         ET.SubElement(action, 'Command').text = str(background if background.is_file() else executable)
         ET.SubElement(action, 'Arguments').text = subprocess.list2cmdline(self._command[1:])
+
         return root
 
     def uninstall(self):

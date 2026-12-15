@@ -33,6 +33,7 @@ class Proxy:
                                       {'host', 'authorization', 'cookie', 'content-length', 'forwarded',
                                        'x-real-ip', 'x-original-url', 'x-rewrite-url', 'accept-encoding'})
         headers['Accept-Encoding'] = 'identity'
+
         if service.upstreamSecretFile:
             headers['Authorization'] = f'Bearer {SecretFile.read(service.upstreamSecretFile)}'
 

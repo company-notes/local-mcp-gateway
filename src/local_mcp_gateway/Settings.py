@@ -35,6 +35,7 @@ class DataDirectory:
     def __init__(self, path):
         self.path = Path(path).expanduser().resolve()
         self.path.mkdir(parents=True, exist_ok=True, mode=0o700)
+
         if os.name != 'nt' and (self.path.stat().st_uid != os.getuid() or
                                 stat.S_IMODE(self.path.stat().st_mode) & 0o077):
             raise PermissionError('Gateway data directory must be private and owned by the current user')
@@ -112,6 +113,7 @@ class Settings:
 
     def save(self, directory):
         data = {key: getattr(self, field) for key, field in self._diskFields().items()}
+
         with directory.configPath.open('x', encoding='utf-8') as output:
             json.dump(data, output, indent=2)
             output.write('\n')

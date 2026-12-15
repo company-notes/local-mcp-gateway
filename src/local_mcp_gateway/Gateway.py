@@ -40,6 +40,7 @@ class Gateway:
 
     def _findService(self, request, metadata=False):
         self._validateRequest(request)
+
         name = request.match_info['name']
         service = self._registry.find(name)
         if service is None:
@@ -71,10 +72,8 @@ class Gateway:
                                                                headers[0] if len(headers) == 1 else '')
                 if decision == AccessDecision.UNAUTHENTICATED:
                     raise web.HTTPUnauthorized(headers={'WWW-Authenticate': self._authorization.challenge(service)})
-
                 if decision == AccessDecision.FORBIDDEN:
                     raise web.HTTPForbidden()
-
                 if decision == AccessDecision.UNAVAILABLE:
                     raise web.HTTPServiceUnavailable(text='Authorization service is unavailable')
 

@@ -65,6 +65,7 @@ class Registry:
     def _connect(self):
         connection = sqlite3.connect(self._path, timeout=5)
         connection.row_factory = sqlite3.Row
+
         try:
             with connection:
                 yield connection
@@ -122,6 +123,7 @@ class Registry:
 
     def update(self, name, endpoint, upstreamSecretFile=None):
         secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
+
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
@@ -151,6 +153,7 @@ class Registry:
 
         token = self.TOKEN_PREFIX + secrets.token_urlsafe(32)
         expiry = int(time.time()) + days * 86400
+
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             self._require(connection, name)

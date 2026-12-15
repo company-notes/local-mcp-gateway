@@ -11,6 +11,7 @@ class Build:
     def _findNSIS(cls):
         candidates = [shutil.which('makensis'), r'C:\Program Files (x86)\NSIS\makensis.exe',
                       r'C:\Program Files\NSIS\makensis.exe']
+
         for candidate in candidates:
             if candidate and Path(candidate).is_file():
                 return candidate

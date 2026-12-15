@@ -19,6 +19,7 @@ class CLI:
         parser.add_argument('--version', action='version', version=version('local-mcp-gateway'))
         parser.add_argument('--data-dir', type=Path, default=DataDirectory.default(), dest='dataDir')
         commands = parser.add_subparsers(required=True)
+
         configure = commands.add_parser('configure')
         configure.add_argument('--public-url', required=True, dest='publicURL')
         configure.add_argument('--port', type=int, default=9000)
@@ -61,6 +62,7 @@ class CLI:
         settings = Settings(args.publicURL, port=args.port, oauthIssuer=args.oauthIssuer,
                             oauthIntrospectionURL=args.oauthIntrospectionURL,
                             oauthClientID=args.oauthClientID, oauthSecretFile=secretPath)
+
         settings.save(directory)
         Registry(directory)
         print('Gateway configured')

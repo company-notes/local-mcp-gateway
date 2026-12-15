@@ -29,10 +29,12 @@ class CoreFlowTest(GatewayTestBase):
 
         self.stopGateway()
         self.startGateway()
+
         moved = self.startSDKMCP('replacement')
         updated = json.loads(self.cli('update', 'system', moved))
         self.assertEqual(updated['public_url'], system['public_url'], 'Changing a port preserves the public URL')
         self.assertEqual(updated['service_id'], system['service_id'], 'Changing a port preserves the service identity')
+
         self.assertEqual(self.callSDKTool('system', systemToken), 'replacement', 'Live registry updates select the new port')
         self.assertEqual(self.callTool('desktop', desktopToken), 'desktop', 'Independent service survives the restart')
         self.assertEqual(len(json.loads(self.cli('list'))), 2, 'Registrations survive gateway restart')

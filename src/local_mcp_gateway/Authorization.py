@@ -39,6 +39,7 @@ class Authorization:
     async def _introspect(self, session, service, token):
         settings = self._settings
         auth = aiohttp.BasicAuth(settings.oauthClientID, SecretFile.read(settings.oauthSecretFile))
+
         try:
             async with session.post(settings.oauthIntrospectionURL, data={'token': token},
                                     auth=auth, allow_redirects=False,

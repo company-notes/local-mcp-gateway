@@ -72,6 +72,7 @@ class GatewayTestBase(unittest.TestCase):
         while time.monotonic() < deadline:
             if process is not None:
                 self.assertIsNone(process.poll(), f'Process exited: {logPath.read_text(encoding="utf-8")}')
+
             try:
                 with requests.get(url, headers=headers, timeout=0.5, verify=verify) as response:
                     return response.status_code
@@ -141,6 +142,7 @@ class GatewayTestBase(unittest.TestCase):
         port = self.allocatePort()
         fixture = Path(__file__).parent / 'fixtures' / 'MCPServer.py'
         command = [sys.executable, str(fixture), str(port), name]
+
         if upstreamToken is not None:
             secretPath = self.directory / f'{name}.token'
             secretPath.write_text(upstreamToken, encoding='utf-8')
@@ -156,6 +158,7 @@ class GatewayTestBase(unittest.TestCase):
         fixture = Path(__file__).parent / 'fixtures' / 'SDKServer.py'
         process, logPath = self._spawn([sys.executable, str(fixture), str(port), name], name)
         endpoint = f'http://127.0.0.1:{port}/mcp/'
+
         self._waitHTTP(endpoint, process, logPath)
         return endpoint
 
