@@ -24,30 +24,16 @@ flowchart LR
 
 The service operator owns the Cloudflare account and domain and manages device tunnel creation, maintenance, and revocation through the Cloudflare dashboard, API, or an existing provisioning system. The gateway executable consumes the resulting public URL; it requires no Cloudflare management credentials. Each customer device receives only its own Tunnel Token and gateway configuration. The Cloudflare management API token, used to create and configure cloud resources, remains in the operator's secret store.
 
-## 2. One-time preparation
+## 2. One-time preparation and provisioning
 
-- Select a DNS zone (a managed domain namespace) controlled by the service operator and configured in Cloudflare, along with a shared OAuth authorization service.
-- Create a Cloudflare API token with the required tunnel and DNS management permissions, restricted to the appropriate account and zone.
-- Configure the gateway's internal port; the standard setting is 9000, bound exclusively to 127.0.0.1. The provisioning manager stores each device's stable device ID, public hostname, Tunnel UUID, customer association, and deployment status.
-- Use a single-level subdomain within the zone for the public hostname, such as `mcp-<device-id>.example.com`. With a full DNS setup, Cloudflare Universal SSL generally covers the root domain and first-level subdomains. Provision appropriate certificates for deeper subdomains before enabling them. Verify DNS and HTTPS before production use.
+Use the independent [Cloudflare Provisioning helper](CloudflareProvisioning.md) to create the device's persistent public hostname, Named Tunnel, DNS record and connector configuration. It discovers the account and zone from the configured domain and retains a durable device profile. The operator's Cloudflare API token remains outside the gateway runtime.
 
-## 3. Standard new-device provisioning workflow
+## 3. Standard new-device workflow
 
-1. Create the customer and device record in the operator's management system. Generate a persistent device ID that contains no personal information. Look up or create a dedicated remotely-managed tunnel using a deterministic name derived from the device ID.
-2. Configure the tunnel's public hostname and its ingress (incoming routing configuration) to `http://127.0.0.1:9000`, ending the ingress configuration with a catch-all HTTP 404 rule. Create the corresponding proxied DNS CNAME pointing to the tunnel's `<tunnel-uuid>.cfargotunnel.com` address. Follow the [official API provisioning guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/) for the API formats.
-3. Install and configure the gateway according to [Quick Start](QuickStart.md) and [Authentication and Security](Security.md). Install its user-level background service through the documented CLI. The operator retains the device identity in its provisioning record; the gateway uses the configured public origin as its resource namespace.
-4. Obtain the device-specific Tunnel Token from Cloudflare and deliver it securely to the device. Install cloudflared for the target platform and use the official service installation command with the appropriate administrator privileges:
-
-   ```bash
-   cloudflared service install <TUNNEL_TOKEN>
-   ```
-
-   Treat the token as a secret. Keep it out of public configuration, installer output, and Git. Installation tooling must protect service credential storage and keep the real token out of command history and logs. Each device stores its own token. Follow the [official Cloudflare installation documentation](https://developers.cloudflare.com/tunnel/get-started/) for Windows, Linux, and macOS service or launch agent configuration. Repeated installation updates the existing service state.
-
-5. Confirm that the local gateway is reachable, the tunnel is connected, and the public HTTPS entry point works. Register the first test MCP server using the [service registration workflow](Gateway.md). Verify that unauthenticated requests are protected and that an authorized client can initialize MCP and invoke a tool.
-6. Deliver the stable MCP URL and applicable authorization method. Subsequent service additions use the local registration workflow and necessary authorization synchronization while sharing the existing hostname and tunnel.
-
-Provisioning steps are idempotent. For transient network or API failures, use bounded exponential backoff with jitter (randomized delay). Reconcile existing resources before retrying to avoid consuming duplicate tunnel capacity.
+1. Provision the device with the [Cloudflare Provisioning helper](CloudflareProvisioning.md), using the operator's restricted API token and existing DNS zone. Retain its profile for stable URL recovery.
+2. Install the gateway and enter the resulting public HTTPS origin and corresponding data port in the browser-based setup. Follow [Quick Start](QuickStart.md) for service installation and registration.
+3. Verify the connector is online, HTTPS resolves correctly, and an authorized MCP request succeeds while an unauthorized request is rejected.
+4. Deliver the stable MCP URL and applicable authorization method. Subsequent service additions share the existing hostname and tunnel.
 
 ## 4. Long-term operation and device revocation
 

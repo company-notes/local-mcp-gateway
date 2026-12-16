@@ -35,7 +35,7 @@ class ManagementPage:
 <p id="notice" role="status" aria-live="polite"></p>
 <div id="dashboard" hidden>
 <div class="intro"><h1>Overview</h1><p>Manage remote access to MCP servers on this computer.</p></div>
-<section id="configuration"><h2>Gateway setup</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port.</p>
+<section id="configuration"><h2>Gateway setup</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port. <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer">Cloudflare provisioning guide</a></p>
 <form id="configurationForm">
 <label>Public HTTPS URL<input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
 <label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>

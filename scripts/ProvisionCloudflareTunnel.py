@@ -135,11 +135,10 @@ class DeviceProfile:
                 output.write('\n')
 
             if not self.exists:
-                # An exclusive reservation prevents concurrent first-time provisioning.
-                with self.path.open('x', encoding='utf-8'):
-                    pass
-
-            os.replace(temporary, self.path)
+                # Publish the complete initial profile without replacing another device identity.
+                os.link(temporary, self.path)
+            else:
+                os.replace(temporary, self.path)
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -187,7 +186,7 @@ class TunnelProvisioner:
                 raise ProvisioningError('Existing tunnel ingress differs; review it manually before continuing')
 
         # Reject unrelated configured features rather than replacing their configuration.
-        if config.get('warp-routing', {}).get('enabled') or config.get('originRequest'):
+        if (config.get('warp-routing') or {}).get('enabled') or config.get('originRequest'):
             raise ProvisioningError('Existing tunnel contains additional routing configuration')
 
         return bool(existing)
@@ -302,6 +301,8 @@ class CLI:
         args = parser.parse_args()
 
         try:
+            if not args.zone and args.profile.is_file():
+                args.zone = json.loads(args.profile.read_text(encoding='utf-8'))['zone']
             if not args.zone:
                 raise ProvisioningError('Set CLOUDFLARE_ZONE or provide --zone')
 
@@ -328,11 +329,10 @@ class CLI:
                 if args.install_service:
                     Connector.installService(executable, token)
 
-            result['connector_service_installed'] = args.install_service
+            result['connector_service_installed_by_this_run'] = args.install_service
             print(json.dumps(result, indent=2))
             return 0
-        except (ProvisioningError, ValueError, OSError, KeyError):
-            error = sys.exc_info()[1]
+        except (ProvisioningError, ValueError, OSError, KeyError, TypeError) as error:
             # API responses and subprocess output may contain credentials.
             print(str(error) if isinstance(error, ProvisioningError) else 'Invalid configuration or local I/O error',
                   file=sys.stderr)

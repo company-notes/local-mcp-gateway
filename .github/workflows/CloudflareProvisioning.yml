@@ -1,0 +1,59 @@
+name: Cloudflare provisioning helper
+on:
+  push:
+    paths:
+      - 'scripts/ProvisionCloudflareTunnel.py'
+      - 'tests/provisioning/**'
+      - '.github/workflows/CloudflareProvisioning.yml'
+  pull_request:
+    paths:
+      - 'scripts/ProvisionCloudflareTunnel.py'
+      - 'tests/provisioning/**'
+      - '.github/workflows/CloudflareProvisioning.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Select Git object format
+        shell: bash
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          case "${#EXPECTED_REVISION}" in
+            40) echo "GIT_DEFAULT_HASH=sha1" >> "$GITHUB_ENV" ;;
+            64) echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Provisioning scenarios
+        run: python -m unittest tests.provisioning.CloudflareProvisioningTest -v
+      - run: python -m pip install "pyinstaller>=6.12,<7"
+      - name: Build independent executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --name provision-cloudflare-tunnel scripts/ProvisionCloudflareTunnel.py
+      - name: Verify executable
+        shell: bash
+        run: |
+          binary="$PWD/dist/provision-cloudflare-tunnel"
+          if [ "$RUNNER_OS" = "Windows" ]; then binary="$binary.exe"; fi
+          "$binary" --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: provision-cloudflare-tunnel-${{ matrix.os }}
+          path: dist/provision-cloudflare-tunnel*
+          if-no-files-found: error

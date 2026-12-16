@@ -19,7 +19,7 @@ The gateway can also be built using `python -m pip install . pyinstaller` and `p
 
 ## 2. Configure and start the gateway
 
-In **Gateway setup**, enter your public HTTPS origin and local gateway port (9000 by default). Configure the corresponding Cloudflare tunnel following [Deployment](Deployment.md). The optional OAuth fields connect an existing authorization provider; see [Security](Security.md).
+In **Gateway setup**, enter your public HTTPS origin and local gateway port (9000 by default). For an automatically provisioned stable HTTPS origin, use the independent [Cloudflare Provisioning helper](CloudflareProvisioning.md), then copy its public_url into this form. The optional OAuth fields connect an existing authorization provider; see [Security](Security.md).
 
 Save the configuration, then select **Install & start service**. The management interface shows whether the operating-system background service is installed and whether the gateway port is listening. Refresh to update the status. Select **Remove service** to stop the background gateway and remove automatic startup. The management page remains available, so you can install it again.
 
