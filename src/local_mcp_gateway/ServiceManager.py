@@ -44,6 +44,7 @@ class ServiceManager(ABC):
             kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
 
         kwargs.setdefault('capture_output', True)
+
         return subprocess.run(args, check=True, text=True, **kwargs)
 
     @property
@@ -197,6 +198,7 @@ if ($null -ne $task) {{
     def install(self):
         self.uninstall()
         task = self._buildTask()
+
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'Task.xml'
             ET.ElementTree(task).write(path, encoding='utf-16', xml_declaration=True)

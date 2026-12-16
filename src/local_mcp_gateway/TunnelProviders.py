@@ -17,6 +17,7 @@ class TunnelProvider:
         self._root = manifestPath.parent
         self._logger = Logging.getLogger(__name__)
         self.id = self._manifest['id']
+
         if self._manifest['protocol_version'] != 1 or not re.fullmatch(r'[a-z][a-z0-9-]{0,39}', self.id):
             raise ValueError('Invalid tunnel provider manifest')
 
@@ -42,6 +43,7 @@ class TunnelProvider:
         values = {record['field_id']: record['value'] for record in records}
         publicFields = [{**field, 'value': values.get(field['id'], '')} if field['type'] != 'password' else field
                         for field in fields]
+
         return {'id': self.id, 'name': self._manifest['name'], 'description': self._manifest['description'],
                 'fields': publicFields}
 
@@ -64,6 +66,7 @@ class TunnelProvider:
             message = response.get('error') or 'Tunnel provider failed'
             if not isinstance(message, str):
                 raise ValueError('Tunnel provider failed')
+
             secrets = [data.get('fields', {}).get(field['id']) for field in self._manifest['fields']
                        if field['type'] == 'password']
             for secret in secrets:
@@ -96,6 +99,7 @@ class TunnelProvider:
                   if field['type'] != 'password' and field['id'] in fields]
         self._dataPath.mkdir(parents=True, exist_ok=True, mode=0o700)
         (self._dataPath / 'Inputs.json').write_text(json.dumps(values, indent=2), encoding='utf-8')
+
         return {'publicURL': settings.publicURL, 'gatewayPort': settings.port}
 
     def resume(self):

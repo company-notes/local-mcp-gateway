@@ -28,6 +28,7 @@ class BuildProviders:
     def _asset(cls):
         machine = platform.machine().lower()
         architecture = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(machine, machine)
+
         if (sys.platform, architecture) not in cls._ASSETS:
             raise RuntimeError('Unsupported cloudflared build architecture')
 
@@ -37,6 +38,7 @@ class BuildProviders:
         asset, digest = self._asset()
         binary = destination / ('cloudflared.exe' if sys.platform == 'win32' else 'cloudflared')
         url = f'https://github.com/cloudflare/cloudflared/releases/download/{self._VERSION}/{asset}'
+
         with tempfile.TemporaryDirectory() as temporary:
             download = Path(temporary) / asset
             with urlopen(url, timeout=120) as response, download.open('wb') as output:
@@ -64,6 +66,7 @@ class BuildProviders:
 
     def _verifyProvider(self, destination):
         executable = destination / ('cloudflare-tunnel-provider.exe' if sys.platform == 'win32' else 'cloudflare-tunnel-provider')
+
         with tempfile.TemporaryDirectory() as temporary:
             request = {'protocolVersion': 1, 'operation': 'provision', 'stateDirectory': temporary,
                        'fields': {'zone': 'invalid'}, 'gatewayPort': 9000, 'expectedPublicURL': None}

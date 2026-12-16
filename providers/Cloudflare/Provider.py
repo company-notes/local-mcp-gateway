@@ -86,6 +86,7 @@ class CloudflareProvider:
         api = CloudflareAPI(fields.get('apiToken') or os.environ.get('CLOUDFLARE_API_TOKEN', ''))
         profile = DeviceProfile(directory / 'Device.json', zone, fields.get('deviceID') or None)
         expected = request.get('expectedPublicURL')
+
         if expected and expected != f'https://{profile.hostname}':
             raise ProvisioningError('This provider must preserve the configured public URL; use its original device name and zone')
 
@@ -104,6 +105,7 @@ class CloudflareProvider:
 
         directory = Path(request['stateDirectory']).resolve()
         operation = ProviderOperation[request['operation'].upper()]
+
         if operation == ProviderOperation.PROVISION:
             return self.provision(request, directory)
         if operation == ProviderOperation.RESUME:

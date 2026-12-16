@@ -22,6 +22,7 @@ class ManagementTestBase(GatewayTestBase):
 
         self._waitHTTP(self.managementURL, self.managementProcess, logPath)
         self.key = (self.dataDir / 'management.key').read_text(encoding='utf-8')
+
         self.addCleanup(self.stopManagement)
 
     def managementOptions(self):

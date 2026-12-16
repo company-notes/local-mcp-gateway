@@ -32,6 +32,7 @@ class ManagementServer:
         self._management = Management(directory)
         self._providers = TunnelProviders(directory, providerDirectory)
         self._configurationLock = asyncio.Lock()
+
         self._keyPath = directory.path / 'management.key'
         self._origin = f'http://127.0.0.1:{port}'
         self._port = port
@@ -128,6 +129,7 @@ class ManagementServer:
     async def _configuration(self, request):
         data = await request.json()
         port = data.get('port', 9000)
+
         self._validatePort(port)
 
         async with self._configurationLock:
@@ -158,6 +160,7 @@ class ManagementServer:
 
             result = await asyncio.to_thread(self._providers.provision, request.match_info['providerID'],
                                              data.get('fields', {}), port, expected)
+
             if not self._management.configured:
                 self._management.configure(result['publicURL'], result['gatewayPort'], **self._oauthOptions(data))
 

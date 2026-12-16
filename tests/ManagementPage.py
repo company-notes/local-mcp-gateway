@@ -28,6 +28,7 @@ class ManagementPage:
         self.fill('provider-zone', zone)
         self.fill('provider-apiToken', token)
         self.fill('provider-deviceID', deviceID)
+
         if self._browser.find_element(By.ID, 'gatewayOptions').is_displayed():
             self.fill('gatewayPort', port)
 

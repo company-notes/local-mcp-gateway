@@ -28,6 +28,7 @@ class Management:
     def createSettings(self, publicURL, port=9000, oauthIssuer=None, oauthIntrospectionURL=None,
                        oauthClientID=None, oauthSecretFile=None):
         secretPath = str(Path(oauthSecretFile).expanduser().resolve()) if oauthSecretFile else None
+
         return Settings(publicURL, port=port, oauthIssuer=oauthIssuer,
                         oauthIntrospectionURL=oauthIntrospectionURL, oauthClientID=oauthClientID,
                         oauthSecretFile=secretPath)

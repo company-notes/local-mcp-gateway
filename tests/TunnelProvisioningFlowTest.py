@@ -42,6 +42,7 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         """A fresh installation publishes a stable endpoint from the browser and uses an MCP."""
         endpoint = self.startSDKMCP('system')
         self.page.open(self.managementURL, self.key)
+
         installedService = sys.platform == 'win32' and os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
         if installedService:
             self.addCleanup(self.cli, 'service', 'uninstall')
@@ -62,8 +63,10 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         configuration = json.loads((self.dataDir / 'config.json').read_text())
         self.assertEqual(configuration['public_url'], self.publicURL, 'The returned origin is saved automatically')
         self.assertEqual(configuration['port'], self.port, 'Tunnel and gateway share the selected data port')
+
         self.assertEqual(len(self.api.tunnels), 1, 'One named tunnel belongs to this device')
         self.assertEqual(len(self.api.records), 1, 'The stable public hostname is provisioned')
+
         self.assertNotIn(self.api.API_TOKEN, json.dumps(configuration), 'The management token is not persisted')
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
         self.waitForConnector(stateDirectory / 'ConnectorInstalled')
@@ -76,6 +79,7 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
 
         self.page.register('system', endpoint)
         token = self.page.issueToken('system')
+
         if installedService:
             self._waitHTTP(self.baseURL + '/unknown/mcp', None, self.dataDir / 'gateway.log', {'Host': self.HOST})
         else:
