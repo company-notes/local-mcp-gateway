@@ -85,6 +85,7 @@ A service restart, local port change, or device IP change preserves the remote c
 | [Quick Start](QuickStart.md) | Installation and actual CLI usage |
 | [Service Registration and HTTP Proxying](Gateway.md) | Registry, CLI, URL contract, HTTP/SSE compatibility |
 | [Authentication and Security](Security.md) | OAuth, bearer tokens, service authorization, trust boundaries |
+| [Tunnel Providers](TunnelProviders.md) | Provider manifest, process contract and lifecycle |
 | [Cloudflare Provisioning](CloudflareProvisioning.md) | Optional deployment helper, stable device identity and connector setup |
 | [Deployment and Operations](Deployment.md) | Cloudflare, device lifecycle, cost, and operations |
 | [Implementation and Acceptance](Implementation.md) | Development tasks, tests, and release criteria |

@@ -47,6 +47,11 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
         self.assertTrue((stateDirectory / 'ConnectorInstalled').is_file(), 'The provider configures its connector')
 
+        writes = list(self.api.writes)
+        self.page.provision(self.api.ZONE, self.api.API_TOKEN, 'browser-device', self.port, False)
+        self.assertEqual(self.api.writes, writes, 'Reconciliation preserves existing cloud resources')
+        self.assertEqual(len(self.api.tunnels), 1, 'A repeated browser action retains one tunnel')
+
         self.page.register('system', endpoint)
         token = self.page.issueToken('system')
         if installedService:

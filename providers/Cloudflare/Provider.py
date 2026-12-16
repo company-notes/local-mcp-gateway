@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -46,6 +47,14 @@ class ConnectorService:
             return
 
         manager.install()
+
+    def resume(self):
+        tokenPath = self._directory / 'Connector.token'
+        if not tokenPath.is_file():
+            return
+
+        self.prepare()
+        self.install(tokenPath.read_text(encoding='utf-8').strip())
 
     def remove(self):
         manager = self._manager([])
@@ -90,6 +99,9 @@ class CloudflareProvider:
         operation = request['operation']
         if operation == 'provision':
             return self.provision(request, directory)
+        if operation == 'resume':
+            self._connectorClass(directory).resume()
+            return {}
         if operation == 'remove':
             self._connectorClass(directory).remove()
             return {}
@@ -106,7 +118,7 @@ class ProviderCLI:
         except ProvisioningError as error:
             print(json.dumps({'error': str(error)}))
             return 1
-        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
             print(json.dumps({'error': f'Cloudflare deployment failed ({type(error).__name__}); verify configuration and connector permissions'}))
             return 1
 

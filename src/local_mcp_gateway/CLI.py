@@ -61,7 +61,10 @@ class CLI:
         options.add_argument('--stop', action='store_true')
         manage.set_defaults(handler=cls.manage)
         providers = commands.add_parser('providers').add_subparsers(required=True)
-        providers.add_parser('remove').set_defaults(handler=cls.removeProviders)
+        for name, handler in (('remove', cls.removeProviders), ('resume', cls.resumeProviders)):
+            providerCommand = providers.add_parser(name)
+            providerCommand.add_argument('--providers-dir', type=Path, dest='providerDirectory')
+            providerCommand.set_defaults(handler=handler)
         service = commands.add_parser('service').add_subparsers(required=True)
         service.add_parser('install').set_defaults(handler=cls.installService)
         service.add_parser('uninstall').set_defaults(handler=cls.uninstallService)
@@ -136,7 +139,11 @@ class CLI:
 
     @classmethod
     def removeProviders(cls, args, directory):
-        TunnelProviders(directory).removeAll()
+        TunnelProviders(directory, args.providerDirectory).removeAll()
+
+    @classmethod
+    def resumeProviders(cls, args, directory):
+        TunnelProviders(directory, args.providerDirectory).resumeAll()
 
     @classmethod
     def run(cls):

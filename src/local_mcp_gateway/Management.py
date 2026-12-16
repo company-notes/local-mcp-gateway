@@ -25,12 +25,17 @@ class Management:
     def registry(self):
         return Registry(self.directory)
 
+    def createSettings(self, publicURL, port=9000, oauthIssuer=None, oauthIntrospectionURL=None,
+                       oauthClientID=None, oauthSecretFile=None):
+        secretPath = str(Path(oauthSecretFile).expanduser().resolve()) if oauthSecretFile else None
+        return Settings(publicURL, port=port, oauthIssuer=oauthIssuer,
+                        oauthIntrospectionURL=oauthIntrospectionURL, oauthClientID=oauthClientID,
+                        oauthSecretFile=secretPath)
+
     def configure(self, publicURL, port=9000, oauthIssuer=None, oauthIntrospectionURL=None,
                   oauthClientID=None, oauthSecretFile=None):
-        secretPath = str(Path(oauthSecretFile).expanduser().resolve()) if oauthSecretFile else None
-        settings = Settings(publicURL, port=port, oauthIssuer=oauthIssuer,
-                            oauthIntrospectionURL=oauthIntrospectionURL,
-                            oauthClientID=oauthClientID, oauthSecretFile=secretPath)
+        settings = self.createSettings(publicURL, port, oauthIssuer, oauthIntrospectionURL,
+                                       oauthClientID, oauthSecretFile)
 
         settings.save(self.directory)
         Registry(self.directory)

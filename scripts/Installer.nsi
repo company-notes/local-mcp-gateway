@@ -39,6 +39,10 @@ Section "Install"
     fresh:
     SetOutPath "$INSTDIR"
     File /r "${PAYLOAD}\*"
+    ClearErrors
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" providers resume' $0
+    IfErrors failed
+    StrCmp $0 0 0 failed
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     CreateDirectory "$SMPROGRAMS\Local MCP Gateway"
     CreateShortCut "$SMPROGRAMS\Local MCP Gateway\Local MCP Gateway.lnk" "$INSTDIR\mcp-gateway-background.exe" "manage --open"

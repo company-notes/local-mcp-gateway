@@ -8,10 +8,10 @@ Download the Windows setup executable from a successful [build workflow](https:/
 
 Open the Start menu shortcut to launch and unlock management. The interface is available at [http://127.0.0.1:9001](http://127.0.0.1:9001). The launcher transfers the management credential in a URL fragment, which the page removes immediately. The browser retains the credential for the tab's session. Opening the URL directly in a new tab requires the management key from the private data directory.
 
-For source development or other platforms, install with Python 3.11 or later and launch the interface:
+For source development, use an editable installation from the repository with Python 3.11 or later and cloudflared on PATH. On Linux and macOS, the packaged distribution contains the gateway executable and its providers directory; retain them together. Launch the interface:
 
 ```bash
-python -m pip install .
+python -m pip install -e .
 mcp-gateway manage --open
 ```
 
@@ -19,9 +19,9 @@ The gateway can also be built using `python -m pip install . pyinstaller` and `p
 
 ## 2. Configure and start the gateway
 
-In **Gateway setup**, enter your public HTTPS origin and local gateway port (9000 by default). For an automatically provisioned stable HTTPS origin, use the independent [Cloudflare Provisioning helper](CloudflareProvisioning.md), then copy its public_url into this form. The optional OAuth fields connect an existing authorization provider; see [Security](Security.md).
+In **Public tunnel**, select the bundled Cloudflare provider, enter the domain and API token, optionally choose a device name, and select **Create tunnel & configure gateway**. The gateway saves the returned HTTPS origin automatically and starts its background service by default. See [Cloudflare Provisioning](CloudflareProvisioning.md) for account preparation, connector lifecycle and credential handling.
 
-Save the configuration, then select **Install & start service**. The management interface shows whether the operating-system background service is installed and whether the gateway port is listening. Refresh to update the status. Select **Remove service** to stop the background gateway and remove automatic startup. The management page remains available, so you can install it again.
+For an existing HTTPS endpoint, use the manual setup form and select **Install & start service** after saving. The **Gateway options** section sets the local data port (9000 by default) and optional OAuth provider; see [Security](Security.md). The management interface shows whether the operating-system background service is installed and whether the gateway port is listening. Refresh to update the status. Select **Remove service** to stop the background gateway and remove automatic startup. The management page remains available, so you can install it again.
 
 Windows uses a per-user scheduled logon task, Linux uses a systemd user service, and macOS uses a LaunchAgent. Configuration and registrations survive service removal. Linux unattended operation after logout requires user lingering as appropriate.
 

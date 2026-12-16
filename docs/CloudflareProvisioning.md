@@ -25,12 +25,19 @@ flowchart LR
 | Zone | DNS: Edit |
 | Zone | Zone: Read (automatic account and zone discovery) |
 
-3. Install [cloudflared](https://developers.cloudflare.com/tunnel/get-started/) on the device that will run the connector, and make it available on PATH. Use the appropriate OS privileges when installing its system service.
-4. Obtain the helper from [Cloudflare provisioning builds](https://github.com/company-notes/local-mcp-gateway/actions/workflows/CloudflareProvisioning.yml) or use the Python 3.11+ source script. The script uses only the Python standard library.
+3. Install Local MCP Gateway using [Quick Start](QuickStart.md). Its packaged distribution includes the Cloudflare provider and cloudflared. Source development uses cloudflared on PATH.
 
-## 2. Provision the current device
+## 2. Provision from the management interface
 
-In PowerShell, set the operator's environment variables using an appropriate secret-management mechanism, then run the companion executable:
+Open **Public tunnel** in the local management interface, choose Cloudflare, enter the zone and API token, optionally set a device name, then select **Create tunnel & configure gateway**. The provider persists the device identity, creates or reconciles the named tunnel, ingress and DNS, and installs a per-user background connector. The gateway saves the returned public origin and port. The checked default starts the gateway service as well. Once the public hostname is reachable, register MCP servers as described in [Quick Start](QuickStart.md).
+
+The provider accepts an API token from the password field or the management process's CLOUDFLARE_API_TOKEN environment variable. It receives the credential through the local process JSON channel; the management API token is never stored in the gateway configuration, profile, browser session storage or connector task. The connector token stays in a private file. The provider and gateway run under the current user; the Windows connector uses a dedicated per-user scheduled logon task, Linux uses systemd user services, and macOS uses LaunchAgents. The connector starts at user login, and cloudflared reconnects automatically. Uninstall removes the locally managed connector; cloud resources and recovery data remain. Installer upgrades restore existing local connectors from their private connector credentials without requiring the API token.
+
+Retry provisioning with the same profile to preserve the URL. The interface retains non-secret input defaults; changing the canonical public URL of an existing gateway requires a separately planned migration. The UI reports completed configuration, not successful external connectivity; verify DNS, HTTPS and an authorized MCP call.
+
+## 3. Provision from an operator terminal
+
+For independent operator deployments, obtain the helper from [Cloudflare provisioning builds](https://github.com/company-notes/local-mcp-gateway/actions/workflows/CloudflareProvisioning.yml) or use the Python 3.11+ script. Install cloudflared on PATH before using the CLI's official system-service option. In PowerShell, set the operator's environment variables using an appropriate secret-management mechanism, then run the companion executable:
 
 ```powershell
 $env:CLOUDFLARE_ZONE = "example.com"
@@ -63,7 +70,7 @@ Copy public_url into the gateway's browser setup and use the same local port. Fo
 
 The helper creates DNS and tunnel configuration; certificate issuance, DNS propagation, connector connectivity, and application authorization are verified independently.
 
-## 3. Stable identity and recovery
+## 4. Stable identity and recovery
 
 Run the helper again without --install-service to reconcile the same cloud resources. The saved profile retains its zone and device ID; the operator supplies the API token again. Use --port to match a non-default gateway data port and repeat the same port on subsequent runs.
 
@@ -71,7 +78,7 @@ An operator can specify --device-id pc01 to obtain https://mcp-pc01.example.com,
 
 The helper reuses matching resources, rejects conflicting DNS and existing ingress configurations, and preserves the saved tunnel ID. A partial deployment can be resumed by rerunning the same command. Changes to existing ingress or DNS targets require an explicit operator review. Keep each profile's invocation serialized.
 
-## 4. Customer deployment from an operator machine
+## 5. Customer deployment from an operator machine
 
 The Cloudflare API token belongs to the service operator. Provision a customer device using a distinct --device-id and --profile, and export its connector credential using --token-file PATH in a private directory. Transfer the file securely to the corresponding device. Only the device-specific connector token is required to run cloudflared; the customer does not need the management API token or a Cloudflare account.
 
@@ -85,7 +92,7 @@ For persistent service deployment, use Cloudflare's [official service installati
 
 Connector credentials are written only when explicitly requested, to a private file, and are excluded from JSON output and profile files. On Windows use a directory restricted by NTFS access controls; on Unix-like systems the directory must have mode 700 and the file mode 600. The official service installer accepts a token argument, which may be visible to local privileged process inspection or OS service configuration. Keep the management API token out of command arguments, gateway configuration, logs and Git. Remove it from the operator process environment after deployment.
 
-## 5. Verification and maintenance
+## 6. Verification and maintenance
 
 Run the independent scenario suite with:
 

@@ -121,15 +121,17 @@ class ManagementServer:
         if type(port) is not int or not 1 <= port <= 65535 or port == self._port:
             raise ValueError('Select a valid gateway port different from the management port')
 
+    def _oauthOptions(self, data):
+        return {key: data.get(key) or None for key in ('oauthIssuer', 'oauthIntrospectionURL',
+                                                      'oauthClientID', 'oauthSecretFile')}
+
     async def _configuration(self, request):
         data = await request.json()
         port = data.get('port', 9000)
         self._validatePort(port)
 
         async with self._configurationLock:
-            self._management.configure(data.get('publicURL', ''), port,
-                                       data.get('oauthIssuer') or None, data.get('oauthIntrospectionURL') or None,
-                                       data.get('oauthClientID') or None, data.get('oauthSecretFile') or None)
+            self._management.configure(data.get('publicURL', ''), port, **self._oauthOptions(data))
 
         return web.json_response(await asyncio.to_thread(self._management.describe))
 
@@ -149,11 +151,13 @@ class ManagementServer:
                     raise ValueError('Keep the configured gateway port when reconnecting a provider')
 
                 expected = settings.publicURL
+            else:
+                self._management.createSettings('https://validation.invalid', port, **self._oauthOptions(data))
 
             result = await asyncio.to_thread(self._providers.provision, request.match_info['providerID'],
                                              data.get('fields', {}), port, expected)
             if not self._management.configured:
-                self._management.configure(result['publicURL'], result['gatewayPort'])
+                self._management.configure(result['publicURL'], result['gatewayPort'], **self._oauthOptions(data))
 
         return web.json_response(result)
 

@@ -26,12 +26,12 @@ The service operator owns the Cloudflare account and domain and manages device t
 
 ## 2. One-time preparation and provisioning
 
-Use the independent [Cloudflare Provisioning helper](CloudflareProvisioning.md) to create the device's persistent public hostname, Named Tunnel, DNS record and connector configuration. It discovers the account and zone from the configured domain and retains a durable device profile. The operator's Cloudflare API token remains outside the gateway runtime.
+Use the bundled [Cloudflare Provisioning provider](CloudflareProvisioning.md) to create the device's persistent public hostname, Named Tunnel, DNS record and connector configuration. It discovers the account and zone from the configured domain and retains a durable device profile. The operator's Cloudflare API token remains outside the gateway runtime.
 
 ## 3. Standard new-device workflow
 
-1. Provision the device with the [Cloudflare Provisioning helper](CloudflareProvisioning.md), using the operator's restricted API token and existing DNS zone. Retain its profile for stable URL recovery.
-2. Install the gateway and enter the resulting public HTTPS origin and corresponding data port in the browser-based setup. Follow [Quick Start](QuickStart.md) for service installation and registration.
+1. Install the gateway and provision the device in its management page using the bundled [Cloudflare Provisioning provider](CloudflareProvisioning.md), the operator's restricted API token and existing DNS zone. Retain its profile for stable URL recovery.
+2. The provider installs the connector and returns the public HTTPS origin and data port; the management application configures and starts the gateway. Follow [Quick Start](QuickStart.md) for MCP registration.
 3. Verify the connector is online, HTTPS resolves correctly, and an authorized MCP request succeeds while an unauthorized request is rejected.
 4. Deliver the stable MCP URL and applicable authorization method. Subsequent service additions share the existing hostname and tunnel.
 

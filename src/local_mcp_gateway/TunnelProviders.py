@@ -30,14 +30,19 @@ class TunnelProvider:
             self._command = [str(executable), *self._manifest.get('arguments', [])]
         elif not getattr(sys, 'frozen', False) and self._manifest.get('source_module'):
             self._command = [sys.executable, '-m', self._manifest['source_module']]
-            self._cwd = Path(__file__).resolve().parents[2]
+            self._cwd = self._root.parents[1]
         else:
             raise ValueError(f'Tunnel provider executable is missing: {self.id}')
 
     @property
     def description(self):
+        fields = self._manifest['fields']
+        inputsPath = self._dataPath / 'Inputs.json'
+        values = json.loads(inputsPath.read_text(encoding='utf-8')) if inputsPath.is_file() else {}
+        publicFields = [{**field, 'value': values.get(field['id'], '')} for field in fields if field['type'] != 'password']
+        byID = {field['id']: field for field in publicFields}
         return {'id': self.id, 'name': self._manifest['name'], 'description': self._manifest['description'],
-                'fields': self._manifest['fields']}
+                'fields': [byID.get(field['id'], field) for field in fields]}
 
     def _execute(self, operation, data):
         request = {'protocolVersion': 1, 'operation': operation, 'stateDirectory': str(self._dataPath), **data}
@@ -80,7 +85,16 @@ class TunnelProvider:
         if settings.port != port or (expectedPublicURL and settings.publicURL != expectedPublicURL):
             raise ValueError('Provider returned an unexpected gateway endpoint')
 
+        # Provider input defaults are non-secret and separate from gateway settings.
+        values = {field['id']: fields[field['id']] for field in self._manifest['fields']
+                  if field['type'] != 'password' and field['id'] in fields}
+        self._dataPath.mkdir(parents=True, exist_ok=True, mode=0o700)
+        (self._dataPath / 'Inputs.json').write_text(json.dumps(values, indent=2), encoding='utf-8')
         return {'publicURL': settings.publicURL, 'gatewayPort': settings.port}
+
+    def resume(self):
+        if self._dataPath.is_dir():
+            self._execute('resume', {})
 
     def remove(self):
         if self._dataPath.is_dir():
@@ -117,6 +131,10 @@ class TunnelProviders:
             raise ValueError('Unknown tunnel provider')
 
         return self._providers[providerID].provision(fields, port, expectedPublicURL)
+
+    def resumeAll(self):
+        for provider in self._providers.values():
+            provider.resume()
 
     def removeAll(self):
         for provider in self._providers.values():

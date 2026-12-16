@@ -35,6 +35,12 @@ class ManagementPage:
 <p id="notice" role="status" aria-live="polite"></p>
 <div id="dashboard" hidden>
 <div class="intro"><h1>Overview</h1><p>Manage remote access to MCP servers on this computer.</p></div>
+<section id="gatewayOptions" hidden><h2>Gateway options</h2><label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
+<details><summary>OAuth provider (optional)</summary>
+<label>Issuer URL<input id="oauthIssuer" type="url"></label>
+<label>Introspection URL<input id="oauthIntrospectionURL" type="url"></label>
+<label>Client ID<input id="oauthClientID"></label>
+<label>Client secret file<input id="oauthSecretFile"></label></details></section>
 <section id="tunnelSetup" hidden><h2>Public tunnel</h2><p>Create a stable HTTPS endpoint using an installed tunnel provider, or configure an existing endpoint below.</p>
 <form id="tunnelForm"><label>Tunnel provider<select id="tunnelProvider"></select></label>
 <div id="providerFields"></div>
@@ -44,12 +50,7 @@ class ManagementPage:
 <section id="configuration"><h2>Use an existing HTTPS endpoint</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port. <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer">Cloudflare provisioning guide</a></p>
 <form id="configurationForm">
 <label>Public HTTPS URL<input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
-<label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
-<details><summary>OAuth provider (optional)</summary>
-<label>Issuer URL<input id="oauthIssuer" type="url"></label>
-<label>Introspection URL<input id="oauthIntrospectionURL" type="url"></label>
-<label>Client ID<input id="oauthClientID"></label>
-<label>Client secret file<input id="oauthSecretFile"></label></details>
+
 <button>Save configuration</button></form></section>
 <div id="configuredView" hidden>
 <section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p>Remove and reinstall an offline background service to restart it.</p></div>
@@ -152,6 +153,7 @@ class ManagementUI {
         this.element('dashboard').hidden = false;
         this.element('refresh').hidden = false;
         this.element('configuration').hidden = this.state.configured;
+        this.element('gatewayOptions').hidden = this.state.configured;
         this.element('configuredView').hidden = !this.state.configured;
         if (!this.state.configured) {
             return;
@@ -200,10 +202,21 @@ class ManagementUI {
             input.type = field.type;
             input.required = field.required;
             input.placeholder = field.placeholder || '';
+            if (field.type !== 'password') {
+                input.value = field.value || '';
+            }
             input.autocomplete = 'off';
             label.append(input);
             container.append(label);
         }
+    }
+
+    gatewayOptions() {
+        const data = {port: this.state.configured ? this.state.port : Number(this.element('gatewayPort').value)};
+        for (const id of ['oauthIssuer', 'oauthIntrospectionURL', 'oauthClientID', 'oauthSecretFile']) {
+            data[id] = this.element(id).value.trim();
+        }
+        return data;
     }
 
     async provisionTunnel() {
@@ -216,13 +229,13 @@ class ManagementUI {
             }
         }
 
-        const port = this.state.configured ? this.state.port : Number(this.element('gatewayPort').value);
+        const options = this.gatewayOptions();
         const button = this.element('provisionTunnel');
         button.disabled = true;
         this.element('tunnelResult').textContent = 'Creating or reconciling tunnel…';
         try {
             const result = await this.request('tunnel-providers/' + encodeURIComponent(this.provider.id) + '/deployment',
-                                              'PUT', {fields, port});
+                                              'PUT', {fields, ...options});
             this.element('tunnelResult').textContent = result.publicURL + ' · Connector configured; verify public connectivity.';
             await this.refresh();
 
@@ -372,11 +385,7 @@ class ManagementUI {
         this.bind('tunnelProvider', 'change', () => this.renderProviderFields());
         this.bind('tunnelForm', 'submit', () => this.provisionTunnel());
         this.bind('configurationForm', 'submit', async () => {
-            const data = {publicURL: this.element('publicURL').value.trim(),
-                          port: Number(this.element('gatewayPort').value)};
-            for (const id of ['oauthIssuer', 'oauthIntrospectionURL', 'oauthClientID', 'oauthSecretFile']) {
-                data[id] = this.element(id).value.trim();
-            }
+            const data = {publicURL: this.element('publicURL').value.trim(), ...this.gatewayOptions()};
             await this.change('configuration', 'PUT', data);
         });
         this.bind('addService', 'click', () => this.showRegistration());

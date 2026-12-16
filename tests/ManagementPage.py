@@ -28,7 +28,9 @@ class ManagementPage:
         self.fill('provider-zone', zone)
         self.fill('provider-apiToken', token)
         self.fill('provider-deviceID', deviceID)
-        self.fill('gatewayPort', port)
+        if self._browser.find_element(By.ID, 'gatewayOptions').is_displayed():
+            self.fill('gatewayPort', port)
+
         checkbox = self.visible('startAfterProvision')
         if checkbox.is_selected() != startGateway:
             checkbox.click()
