@@ -7,8 +7,9 @@ from pathlib import Path
 
 from .Gateway import Gateway
 from .Logging import Logging
+from .Management import Management
+from .ManagementServer import ManagementServer
 from .Registry import Registry
-from .ServiceManager import ServiceManager
 from .Settings import DataDirectory, Settings
 
 
@@ -51,6 +52,12 @@ class CLI:
         token.set_defaults(handler=cls.issueToken)
         commands.add_parser('list').set_defaults(handler=cls.list)
         commands.add_parser('start').set_defaults(handler=cls.start)
+        manage = commands.add_parser('manage', help='Open or run the local management interface')
+        manage.add_argument('--port', type=int, default=ManagementServer.DEFAULT_PORT)
+        options = manage.add_mutually_exclusive_group()
+        options.add_argument('--open', action='store_true', dest='openBrowser')
+        options.add_argument('--stop', action='store_true')
+        manage.set_defaults(handler=cls.manage)
         service = commands.add_parser('service').add_subparsers(required=True)
         service.add_parser('install').set_defaults(handler=cls.installService)
         service.add_parser('uninstall').set_defaults(handler=cls.uninstallService)
@@ -58,13 +65,8 @@ class CLI:
 
     @classmethod
     def configure(cls, args, directory):
-        secretPath = str(Path(args.oauthSecretFile).expanduser().resolve()) if args.oauthSecretFile else None
-        settings = Settings(args.publicURL, port=args.port, oauthIssuer=args.oauthIssuer,
-                            oauthIntrospectionURL=args.oauthIntrospectionURL,
-                            oauthClientID=args.oauthClientID, oauthSecretFile=secretPath)
-
-        settings.save(directory)
-        Registry(directory)
+        Management(directory).configure(args.publicURL, args.port, args.oauthIssuer,
+                                        args.oauthIntrospectionURL, args.oauthClientID, args.oauthSecretFile)
         print('Gateway configured')
 
     @classmethod
@@ -73,18 +75,13 @@ class CLI:
 
     @classmethod
     def register(cls, args, directory):
-        settings, registry = cls._context(directory)
-        if args.oauth and not settings.oauthIssuer:
-            raise ValueError('Configure an OAuth issuer before enabling OAuth')
-
-        service = registry.register(args.name, args.endpoint, args.oauth, args.upstreamSecretFile)
-        print(json.dumps(service.describe(settings)))
+        service = Management(directory).register(args.name, args.endpoint, args.oauth, args.upstreamSecretFile)
+        print(json.dumps(service))
 
     @classmethod
     def update(cls, args, directory):
-        settings, registry = cls._context(directory)
-        service = registry.update(args.name, args.endpoint, args.upstreamSecretFile)
-        print(json.dumps(service.describe(settings)))
+        service = Management(directory).update(args.name, args.endpoint, args.upstreamSecretFile)
+        print(json.dumps(service))
 
     @classmethod
     def _setEnabled(cls, args, directory, enabled):
@@ -112,8 +109,7 @@ class CLI:
 
     @classmethod
     def list(cls, args, directory):
-        settings, registry = cls._context(directory)
-        print(json.dumps([service.describe(settings) for service in registry.list()]))
+        print(json.dumps(Management(directory).list()))
 
     @classmethod
     def start(cls, args, directory):
@@ -123,12 +119,16 @@ class CLI:
 
     @classmethod
     def installService(cls, args, directory):
-        Settings.load(directory)
-        ServiceManager.create(directory).install()
+        Management(directory).installService()
 
     @classmethod
     def uninstallService(cls, args, directory):
-        ServiceManager.create(directory).uninstall()
+        Management(directory).uninstallService()
+
+    @classmethod
+    def manage(cls, args, directory):
+        Logging.configure(directory.path / 'management.log')
+        ManagementServer(directory, args.port).run(openBrowser=args.openBrowser, stop=args.stop)
 
     @classmethod
     def run(cls):

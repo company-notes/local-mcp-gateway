@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: Apache-2.0
+from aiohttp import web
+
+
+class ManagementPage:
+    @classmethod
+    async def index(cls, request):
+        return web.Response(text=cls._HTML, content_type='text/html')
+
+    @classmethod
+    async def styles(cls, request):
+        return web.Response(text=cls._CSS, content_type='text/css')
+
+    @classmethod
+    async def script(cls, request):
+        return web.Response(text=cls._JS, content_type='application/javascript')
+
+    _HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local MCP Gateway</title>
+<link rel="stylesheet" href="/assets/management.css">
+<script defer src="/assets/management.js"></script>
+</head>
+<body>
+<header><div class="brand">Local MCP Gateway <span>LOCAL ADMINISTRATION</span></div>
+<button id="refresh" class="secondary" hidden>Refresh</button></header>
+<main>
+<section id="login"><h1>Unlock management</h1>
+<p>Open the installed Local MCP Gateway shortcut to unlock automatically, or enter the management key from your private data directory.</p>
+<form id="loginForm"><label>Management key<input id="managementKey" type="password" required autocomplete="off"></label>
+<button>Unlock</button></form></section>
+<p id="notice" role="status" aria-live="polite"></p>
+<div id="dashboard" hidden>
+<div class="intro"><h1>Overview</h1><p>Manage remote access to MCP servers on this computer.</p></div>
+<section id="configuration"><h2>Gateway setup</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port.</p>
+<form id="configurationForm">
+<label>Public HTTPS URL<input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
+<label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
+<details><summary>OAuth provider (optional)</summary>
+<label>Issuer URL<input id="oauthIssuer" type="url"></label>
+<label>Introspection URL<input id="oauthIntrospectionURL" type="url"></label>
+<label>Client ID<input id="oauthClientID"></label>
+<label>Client secret file<input id="oauthSecretFile"></label></details>
+<button>Save configuration</button></form></section>
+<div id="configuredView" hidden>
+<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p></div>
+<div class="actions"><button id="installService">Install &amp; start service</button>
+<button id="uninstallService" class="secondary">Remove service</button></div></section>
+<section><div class="sectionTitle"><div><h2>Registered MCP servers <span id="serviceCount"></span></h2><p>Each server has an independent URL and access credential.</p></div>
+<button id="addService">Register MCP</button></div>
+<div id="services"></div></section>
+<section id="registerPanel" hidden><h2 id="registerTitle">Register MCP</h2>
+<form id="registerForm"><label>Service name<input id="serviceName" required pattern="[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" placeholder="desktop"></label>
+<label>Local MCP endpoint<input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
+<label>Upstream bearer credential file (optional)<input id="upstreamSecretFile" placeholder="Absolute path to local token file"></label>
+<label class="check"><input id="oauthEnabled" type="checkbox"> Enable OAuth (requires configured provider)</label>
+<div class="actions"><button id="saveService">Register</button><button id="cancelService" type="button" class="secondary">Cancel</button></div></form></section>
+<section id="tokenPanel" hidden><h2>Remote bearer token</h2><p>Copy this credential now. Issuing a new token replaces the previous one.</p>
+<input id="issuedToken" readonly aria-label="Issued bearer token"><div class="actions"><button id="copyToken">Copy token</button>
+<button id="closeToken" class="secondary">Close</button></div></section>
+</div></div>
+</main></body></html>"""
+    _CSS = """*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#f3f5f8;color:#182334;font:15px/1.55 system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid #dce2ea;padding:18px max(24px,calc((100vw - 1060px)/2));display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{font-weight:750;font-size:20px;white-space:nowrap}.brand span{font-size:10px;letter-spacing:.08em;color:#64748b;margin-left:12px}
+main{max-width:1108px;padding:28px 24px 60px;margin:auto}h1{font-size:32px;margin:0}h2{font-size:19px;margin:0 0 8px}p{margin:0 0 12px;color:#526174}
+section{background:#fff;border:1px solid #dce2ea;border-radius:12px;padding:24px;margin:18px 0}
+.intro{margin-bottom:24px}.runtime,.sectionTitle,.serviceHead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button{font:inherit;font-weight:600;background:#174c86;color:white;border:1px solid #174c86;border-radius:7px;padding:9px 14px;cursor:pointer}
+button.secondary{background:white;color:#24354b;border-color:#cbd5e1}button.danger{background:white;color:#a22d32;border-color:#e1b7b7}button:disabled{opacity:.5;cursor:wait}
+label{display:block;font-weight:600;margin:12px 0}input{display:block;width:100%;padding:10px;border:1px solid #bdc8d6;border-radius:7px;font:inherit;color:#172334;margin-top:5px}
+label.check{display:flex;align-items:center;gap:10px}label.check input{width:auto;margin:0}details{margin:18px 0}summary{cursor:pointer}
+.service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
+.url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
+#notice:not(:empty){background:#fff;border-left:3px solid #174c86;padding:12px 16px;color:#24354b}#notice.error{border-color:#b42318;color:#b42318}
+#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace;margin-bottom:14px}
+@media(max-width:640px){.brand span{display:none}main{padding:16px}section{padding:16px}header{padding:16px}}
+"""
+    _JS = """'use strict';
+class ManagementUI {
+    constructor() {
+        this.key = sessionStorage.getItem('managementKey') || '';
+        this.editing = null;
+        this.state = null;
+    }
+
+    element(id) {
+        return document.getElementById(id);
+    }
+
+    async request(path, method = 'GET', data) {
+        const headers = {Authorization: 'Bearer ' + this.key};
+        const options = {method, headers, cache: 'no-store'};
+        if (data !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(data);
+        }
+
+        const response = await fetch('/api/' + path, options);
+        if (response.status === 401) {
+            sessionStorage.removeItem('managementKey');
+            this.key = '';
+            this.element('login').hidden = false;
+            this.element('dashboard').hidden = true;
+            this.element('refresh').hidden = true;
+            throw new Error('Unlock management with the correct key.');
+        }
+
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.error || 'Management request failed.');
+        }
+        return result;
+    }
+
+    notify(message, error = false) {
+        const notice = this.element('notice');
+        notice.textContent = message;
+        notice.classList.toggle('error', error);
+    }
+
+    bind(id, event, action) {
+        this.element(id).addEventListener(event, async (eventObject) => {
+            eventObject.preventDefault();
+            try {
+                await action();
+            } catch (error) {
+                this.notify(error.message, true);
+            }
+        });
+    }
+
+    async refresh() {
+        this.state = await this.request('state');
+        sessionStorage.setItem('managementKey', this.key);
+        this.element('login').hidden = true;
+        this.element('dashboard').hidden = false;
+        this.element('refresh').hidden = false;
+        this.element('configuration').hidden = this.state.configured;
+        this.element('configuredView').hidden = !this.state.configured;
+        if (!this.state.configured) {
+            return;
+        }
+
+        this.element('publicAddress').textContent = this.state.publicURL + ' · local port ' + this.state.port;
+        this.element('gatewayStatus').textContent = this.state.listening ? 'Local gateway port is listening' : 'Local gateway port is offline';
+        this.element('installService').disabled = this.state.listening;
+        this.element('serviceCount').textContent = '(' + this.state.services.length + ')';
+        this.element('oauthEnabled').disabled = !this.state.oauthConfigured;
+        this.renderServices();
+    }
+
+    text(tag, content, className) {
+        const node = document.createElement(tag);
+        node.textContent = content;
+        if (className) {
+            node.className = className;
+        }
+        return node;
+    }
+
+    action(label, callback, className = 'secondary') {
+        const button = this.text('button', label, className);
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                await callback();
+            } catch (error) {
+                this.notify(error.message, true);
+            } finally {
+                button.disabled = false;
+            }
+        });
+        return button;
+    }
+
+    async copy(value) {
+        await navigator.clipboard.writeText(value);
+        this.notify('Copied to clipboard.');
+    }
+
+    renderServices() {
+        const container = this.element('services');
+        container.replaceChildren();
+        if (!this.state.services.length) {
+            container.append(this.text('p', 'No MCP servers registered yet. Register a running local MCP to get started.'));
+            return;
+        }
+
+        for (const service of this.state.services) {
+            const card = this.text('article', '', 'service');
+            const head = this.text('div', '', 'serviceHead');
+            head.append(this.text('span', service.name, 'serviceName'),
+                        this.text('span', (service.enabled ? 'Enabled' : 'Disabled') +
+                                  (service.oauth_enabled ? ' · OAuth' : ' · Bearer'), 'status'));
+            const url = this.text('p', service.public_url, 'url');
+            const local = this.text('p', 'Upstream: ' + service.upstream_endpoint, 'local');
+            const buttons = this.text('div', '', 'actions');
+            const path = 'services/' + encodeURIComponent(service.name);
+            buttons.append(this.action('Copy URL', () => this.copy(service.public_url)),
+                           this.action('Edit', () => this.showRegistration(service)),
+                           this.action(service.enabled ? 'Disable' : 'Enable',
+                                       () => this.change(path, 'PATCH', {enabled: !service.enabled})),
+                           this.action('Issue token', () => this.issueToken(service)),
+                           this.action('Revoke token', async () => {
+                               if (confirm('Revoke the bearer token for ' + service.name + '?')) {
+                                   await this.change(path + '/token', 'DELETE');
+                               }
+                           }),
+                           this.action('Unregister', async () => {
+                               if (confirm('Unregister ' + service.name + '? Its name remains reserved.')) {
+                                   await this.change(path, 'DELETE');
+                               }
+                           }, 'danger'));
+            card.append(head, url, local, buttons);
+            container.append(card);
+        }
+    }
+
+    showRegistration(service = null) {
+        this.editing = service;
+        this.element('registerForm').reset();
+        this.element('serviceName').readOnly = Boolean(service);
+        this.element('oauthEnabled').disabled = Boolean(service) || !this.state.oauthConfigured;
+        this.element('registerTitle').textContent = service ? 'Edit MCP' : 'Register MCP';
+        this.element('saveService').textContent = service ? 'Save changes' : 'Register';
+        if (service) {
+            this.element('serviceName').value = service.name;
+            this.element('endpoint').value = service.upstream_endpoint;
+            this.element('oauthEnabled').checked = service.oauth_enabled;
+        }
+
+        this.element('registerPanel').hidden = false;
+        this.element('registerPanel').scrollIntoView({block: 'nearest'});
+    }
+
+    async change(path, method, data) {
+        await this.request(path, method, data);
+        await this.refresh();
+        this.notify('Changes saved.');
+    }
+
+    async issueToken(service) {
+        if (!confirm('Issue a new token for ' + service.name + '? Any previous token will stop working.')) {
+            return;
+        }
+
+        const result = await this.request('services/' + encodeURIComponent(service.name) + '/token', 'POST', {days: 90});
+        this.element('issuedToken').value = result.token;
+        this.element('tokenPanel').hidden = false;
+        this.element('tokenPanel').scrollIntoView({block: 'nearest'});
+    }
+
+    async background(method) {
+        if (method === 'DELETE' && !confirm('Remove the background gateway service? Remote MCP calls will stop.')) {
+            return;
+        }
+
+        this.element('installService').disabled = true;
+        this.element('uninstallService').disabled = true;
+        try {
+            await this.change('background-service', method);
+        } finally {
+            this.element('uninstallService').disabled = false;
+            this.element('installService').disabled = Boolean(this.state && this.state.listening);
+        }
+    }
+
+    async start() {
+        const fragment = location.hash.slice(1);
+        if (fragment) {
+            this.key = fragment;
+            history.replaceState(null, '', '/');
+        }
+
+        this.bind('loginForm', 'submit', async () => {
+            this.key = this.element('managementKey').value.trim();
+            this.element('managementKey').value = '';
+            await this.refresh();
+        });
+        this.bind('refresh', 'click', () => this.refresh());
+        this.bind('configurationForm', 'submit', async () => {
+            const data = {publicURL: this.element('publicURL').value.trim(),
+                          port: Number(this.element('gatewayPort').value)};
+            for (const id of ['oauthIssuer', 'oauthIntrospectionURL', 'oauthClientID', 'oauthSecretFile']) {
+                data[id] = this.element(id).value.trim();
+            }
+            await this.change('configuration', 'PUT', data);
+        });
+        this.bind('addService', 'click', () => this.showRegistration());
+        this.bind('cancelService', 'click', () => { this.element('registerPanel').hidden = true; });
+        this.bind('registerForm', 'submit', async () => {
+            const data = {name: this.element('serviceName').value.trim(),
+                          endpoint: this.element('endpoint').value.trim(),
+                          upstreamSecretFile: this.element('upstreamSecretFile').value.trim(),
+                          oauth: this.element('oauthEnabled').checked};
+            if (this.editing) {
+                await this.change('services/' + encodeURIComponent(this.editing.name), 'PATCH', data);
+            } else {
+                await this.change('services', 'POST', data);
+            }
+            this.element('registerPanel').hidden = true;
+        });
+        this.bind('installService', 'click', () => this.background('PUT'));
+        this.bind('uninstallService', 'click', () => this.background('DELETE'));
+        this.bind('copyToken', 'click', () => this.copy(this.element('issuedToken').value));
+        this.bind('closeToken', 'click', () => {
+            this.element('issuedToken').value = '';
+            this.element('tokenPanel').hidden = true;
+        });
+
+        if (this.key) {
+            try {
+                await this.refresh();
+            } catch (error) {
+                this.notify(error.message, true);
+            }
+        }
+    }
+}
+new ManagementUI().start();
+"""
