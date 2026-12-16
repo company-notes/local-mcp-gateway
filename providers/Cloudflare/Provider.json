@@ -1,0 +1,31 @@
+{
+  "protocol_version": 1,
+  "id": "cloudflare",
+  "name": "Cloudflare",
+  "description": "Create a stable HTTPS hostname in your Cloudflare zone and start a local connector.",
+  "executable": "cloudflare-tunnel-provider",
+  "source_module": "providers.Cloudflare.Provider",
+  "fields": [
+    {
+      "id": "zone",
+      "label": "Domain / Cloudflare zone",
+      "type": "text",
+      "required": true,
+      "placeholder": "example.com"
+    },
+    {
+      "id": "apiToken",
+      "label": "Cloudflare API token",
+      "type": "password",
+      "required": false,
+      "placeholder": "Enter token or use CLOUDFLARE_API_TOKEN"
+    },
+    {
+      "id": "deviceID",
+      "label": "Device name (optional)",
+      "type": "text",
+      "required": false,
+      "placeholder": "Automatically assigned if empty"
+    }
+  ]
+}

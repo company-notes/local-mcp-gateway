@@ -11,6 +11,7 @@ from .Management import Management
 from .ManagementServer import ManagementServer
 from .Registry import Registry
 from .Settings import DataDirectory, Settings
+from .TunnelProviders import TunnelProviders
 
 
 class CLI:
@@ -54,10 +55,13 @@ class CLI:
         commands.add_parser('start').set_defaults(handler=cls.start)
         manage = commands.add_parser('manage', help='Open or run the local management interface')
         manage.add_argument('--port', type=int, default=ManagementServer.DEFAULT_PORT)
+        manage.add_argument('--providers-dir', type=Path, dest='providerDirectory')
         options = manage.add_mutually_exclusive_group()
         options.add_argument('--open', action='store_true', dest='openBrowser')
         options.add_argument('--stop', action='store_true')
         manage.set_defaults(handler=cls.manage)
+        providers = commands.add_parser('providers').add_subparsers(required=True)
+        providers.add_parser('remove').set_defaults(handler=cls.removeProviders)
         service = commands.add_parser('service').add_subparsers(required=True)
         service.add_parser('install').set_defaults(handler=cls.installService)
         service.add_parser('uninstall').set_defaults(handler=cls.uninstallService)
@@ -128,7 +132,11 @@ class CLI:
     @classmethod
     def manage(cls, args, directory):
         Logging.configure(directory.path / 'management.log')
-        ManagementServer(directory, args.port).run(openBrowser=args.openBrowser, stop=args.stop)
+        ManagementServer(directory, args.port, args.providerDirectory).run(openBrowser=args.openBrowser, stop=args.stop)
+
+    @classmethod
+    def removeProviders(cls, args, directory):
+        TunnelProviders(directory).removeAll()
 
     @classmethod
     def run(cls):

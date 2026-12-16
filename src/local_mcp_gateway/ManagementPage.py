@@ -35,7 +35,13 @@ class ManagementPage:
 <p id="notice" role="status" aria-live="polite"></p>
 <div id="dashboard" hidden>
 <div class="intro"><h1>Overview</h1><p>Manage remote access to MCP servers on this computer.</p></div>
-<section id="configuration"><h2>Gateway setup</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port. <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer">Cloudflare provisioning guide</a></p>
+<section id="tunnelSetup" hidden><h2>Public tunnel</h2><p>Create a stable HTTPS endpoint using an installed tunnel provider, or configure an existing endpoint below.</p>
+<form id="tunnelForm"><label>Tunnel provider<select id="tunnelProvider"></select></label>
+<div id="providerFields"></div>
+<label class="check"><input id="startAfterProvision" type="checkbox" checked> Install and start the gateway automatically</label>
+<button id="provisionTunnel">Create tunnel &amp; configure gateway</button></form>
+<p id="tunnelResult" role="status"></p></section>
+<section id="configuration"><h2>Use an existing HTTPS endpoint</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port. <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer">Cloudflare provisioning guide</a></p>
 <form id="configurationForm">
 <label>Public HTTPS URL<input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
 <label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
@@ -72,7 +78,7 @@ section{background:#fff;border:1px solid #dce2ea;border-radius:12px;padding:24px
 .intro{margin-bottom:24px}.runtime,.sectionTitle,.serviceHead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button{font:inherit;font-weight:600;background:#174c86;color:white;border:1px solid #174c86;border-radius:7px;padding:9px 14px;cursor:pointer}
 button.secondary{background:white;color:#24354b;border-color:#cbd5e1}button.danger{background:white;color:#a22d32;border-color:#e1b7b7}button:disabled{opacity:.5;cursor:wait}
-label{display:block;font-weight:600;margin:12px 0}input{display:block;width:100%;padding:10px;border:1px solid #bdc8d6;border-radius:7px;font:inherit;color:#172334;margin-top:5px}
+label{display:block;font-weight:600;margin:12px 0}input,select{display:block;width:100%;padding:10px;border:1px solid #bdc8d6;border-radius:7px;font:inherit;color:#172334;margin-top:5px}
 label.check{display:flex;align-items:center;gap:10px}label.check input{width:auto;margin:0}details{margin:18px 0}summary{cursor:pointer}
 .service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
 .url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
@@ -86,6 +92,7 @@ class ManagementUI {
         this.key = sessionStorage.getItem('managementKey') || '';
         this.editing = null;
         this.state = null;
+        this.providers = [];
     }
 
     element(id) {
@@ -136,6 +143,10 @@ class ManagementUI {
 
     async refresh() {
         this.state = await this.request('state');
+        if (!this.providers.length) {
+            this.providers = await this.request('tunnel-providers');
+            this.renderProviders();
+        }
         sessionStorage.setItem('managementKey', this.key);
         this.element('login').hidden = true;
         this.element('dashboard').hidden = false;
@@ -155,6 +166,77 @@ class ManagementUI {
         this.element('serviceCount').textContent = '(' + this.state.services.length + ')';
         this.element('oauthEnabled').disabled = !this.state.oauthConfigured;
         this.renderServices();
+    }
+
+    renderProviders() {
+        this.element('tunnelSetup').hidden = !this.providers.length;
+        const select = this.element('tunnelProvider');
+        select.replaceChildren();
+        for (const provider of this.providers) {
+            const option = this.text('option', provider.name);
+            option.value = provider.id;
+            select.append(option);
+        }
+
+        this.renderProviderFields();
+    }
+
+    get provider() {
+        return this.providers.find(provider => provider.id === this.element('tunnelProvider').value);
+    }
+
+    renderProviderFields() {
+        const container = this.element('providerFields');
+        container.replaceChildren();
+        if (!this.provider) {
+            return;
+        }
+
+        container.append(this.text('p', this.provider.description));
+        for (const field of this.provider.fields) {
+            const label = this.text('label', field.label);
+            const input = document.createElement('input');
+            input.id = 'provider-' + field.id;
+            input.type = field.type;
+            input.required = field.required;
+            input.placeholder = field.placeholder || '';
+            input.autocomplete = 'off';
+            label.append(input);
+            container.append(label);
+        }
+    }
+
+    async provisionTunnel() {
+        const fields = {};
+        for (const field of this.provider.fields) {
+            const input = this.element('provider-' + field.id);
+            fields[field.id] = input.value.trim();
+            if (field.type === 'password') {
+                input.value = '';
+            }
+        }
+
+        const port = this.state.configured ? this.state.port : Number(this.element('gatewayPort').value);
+        const button = this.element('provisionTunnel');
+        button.disabled = true;
+        this.element('tunnelResult').textContent = 'Creating or reconciling tunnel…';
+        try {
+            const result = await this.request('tunnel-providers/' + encodeURIComponent(this.provider.id) + '/deployment',
+                                              'PUT', {fields, port});
+            this.element('tunnelResult').textContent = result.publicURL + ' · Connector configured; verify public connectivity.';
+            await this.refresh();
+
+            if (this.element('startAfterProvision').checked && !this.state.installed && !this.state.listening) {
+                await this.background('PUT');
+            }
+
+            this.notify('Tunnel and gateway configuration saved.');
+        } catch (error) {
+            this.element('tunnelResult').textContent = '';
+            throw error;
+        } finally {
+            button.disabled = false;
+        }
     }
 
     text(tag, content, className) {
@@ -287,6 +369,8 @@ class ManagementUI {
             await this.refresh();
         });
         this.bind('refresh', 'click', () => this.refresh());
+        this.bind('tunnelProvider', 'change', () => this.renderProviderFields());
+        this.bind('tunnelForm', 'submit', () => this.provisionTunnel());
         this.bind('configurationForm', 'submit', async () => {
             const data = {publicURL: this.element('publicURL').value.trim(),
                           port: Number(this.element('gatewayPort').value)};

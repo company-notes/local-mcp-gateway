@@ -17,6 +17,7 @@ from .Logging import Logging
 from .Management import Management
 from .ManagementPage import ManagementPage
 from .Settings import SecretFile
+from .TunnelProviders import TunnelProviders
 
 
 class ManagementServer:
@@ -24,11 +25,13 @@ class ManagementServer:
 
     DEFAULT_PORT = 9001
 
-    def __init__(self, directory, port):
+    def __init__(self, directory, port, providerDirectory=None):
         if not 1 <= port <= 65535:
             raise ValueError('Invalid management port')
 
         self._management = Management(directory)
+        self._providers = TunnelProviders(directory, providerDirectory)
+        self._configurationLock = asyncio.Lock()
         self._keyPath = directory.path / 'management.key'
         self._origin = f'http://127.0.0.1:{port}'
         self._port = port
@@ -114,15 +117,45 @@ class ManagementServer:
     async def _state(self, request):
         return web.json_response(await asyncio.to_thread(self._management.describe))
 
+    def _validatePort(self, port):
+        if type(port) is not int or not 1 <= port <= 65535 or port == self._port:
+            raise ValueError('Select a valid gateway port different from the management port')
+
     async def _configuration(self, request):
         data = await request.json()
-        if data.get('port', 9000) == self._port:
-            raise ValueError('The gateway port must differ from the management port')
+        port = data.get('port', 9000)
+        self._validatePort(port)
 
-        self._management.configure(data.get('publicURL', ''), data.get('port', 9000),
-                                   data.get('oauthIssuer') or None, data.get('oauthIntrospectionURL') or None,
-                                   data.get('oauthClientID') or None, data.get('oauthSecretFile') or None)
-        return web.json_response(self._management.describe())
+        async with self._configurationLock:
+            self._management.configure(data.get('publicURL', ''), port,
+                                       data.get('oauthIssuer') or None, data.get('oauthIntrospectionURL') or None,
+                                       data.get('oauthClientID') or None, data.get('oauthSecretFile') or None)
+
+        return web.json_response(await asyncio.to_thread(self._management.describe))
+
+    async def _tunnelProviders(self, request):
+        return web.json_response(self._providers.descriptions)
+
+    async def _tunnelDeployment(self, request):
+        data = await request.json()
+        port = data.get('port', 9000)
+        self._validatePort(port)
+
+        async with self._configurationLock:
+            expected = None
+            if self._management.configured:
+                settings = self._management.settings
+                if settings.port != port:
+                    raise ValueError('Keep the configured gateway port when reconnecting a provider')
+
+                expected = settings.publicURL
+
+            result = await asyncio.to_thread(self._providers.provision, request.match_info['providerID'],
+                                             data.get('fields', {}), port, expected)
+            if not self._management.configured:
+                self._management.configure(result['publicURL'], result['gatewayPort'])
+
+        return web.json_response(result)
 
     async def _register(self, request):
         data = await request.json()
@@ -173,6 +206,8 @@ class ManagementServer:
         app.router.add_get('/identity', self._identity)
         app.router.add_get('/api/state', self._state)
         app.router.add_put('/api/configuration', self._configuration)
+        app.router.add_get('/api/tunnel-providers', self._tunnelProviders)
+        app.router.add_put('/api/tunnel-providers/{providerID}/deployment', self._tunnelDeployment)
         app.router.add_post('/api/services', self._register)
         app.router.add_patch('/api/services/{name}', self._update)
         app.router.add_delete('/api/services/{name}', self._unregister)
