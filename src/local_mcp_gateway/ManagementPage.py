@@ -22,52 +22,53 @@ class ManagementPage:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Local MCP Gateway</title>
 <link rel="stylesheet" href="/assets/management.css">
+<script defer src="/assets/translations.js"></script>
 <script defer src="/assets/management.js"></script>
 </head>
 <body>
-<header><div class="brand">Local MCP Gateway <span>LOCAL ADMINISTRATION</span></div>
-<button id="refresh" class="secondary" hidden>Refresh</button></header>
+<header><div class="brand">Local MCP Gateway <span><span data-i18n="administration">LOCAL ADMINISTRATION</span></span></div>
+<div class="actions"><label class="languageControl"><span data-i18n="language">Language</span><select id="languageSelect" data-i18n-aria="language"><option value="en">English</option><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option></select></label><button id="refresh" class="secondary" hidden><span data-i18n="refresh">Refresh</span></button></div></header>
 <main>
-<section id="login"><h1>Unlock management</h1>
-<p>Open the installed Local MCP Gateway shortcut to unlock automatically, or enter the management key from your private data directory.</p>
-<form id="loginForm"><label>Management key<input id="managementKey" type="password" required autocomplete="off"></label>
-<button>Unlock</button></form></section>
+<section id="login"><h1><span data-i18n="unlockTitle">Unlock management</span></h1>
+<p><span data-i18n="unlockHelp">Open the installed Local MCP Gateway shortcut to unlock automatically, or enter the management key from your private data directory.</span></p>
+<form id="loginForm"><label><span data-i18n="managementKey">Management key</span><input id="managementKey" type="password" required autocomplete="off"></label>
+<button><span data-i18n="unlock">Unlock</span></button></form></section>
 <p id="notice" role="status" aria-live="polite"></p>
 <div id="dashboard" hidden>
-<div class="intro"><h1>Overview</h1><p>Manage remote access to MCP servers on this computer.</p></div>
-<section id="gatewayOptions" hidden><h2>Gateway options</h2><label>Gateway port<input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
-<details><summary>OAuth provider (optional)</summary>
-<label>Issuer URL<input id="oauthIssuer" type="url"></label>
-<label>Introspection URL<input id="oauthIntrospectionURL" type="url"></label>
-<label>Client ID<input id="oauthClientID"></label>
-<label>Client secret file<input id="oauthSecretFile"></label></details></section>
-<section id="tunnelSetup" hidden><h2>Public tunnel</h2><p>Create a stable HTTPS endpoint using an installed tunnel provider, or configure an existing endpoint below.</p>
-<form id="tunnelForm"><label>Tunnel provider<select id="tunnelProvider"></select></label>
+<div class="intro"><h1><span data-i18n="overview">Overview</span></h1><p><span data-i18n="overviewHelp">Manage remote access to MCP servers on this computer.</span></p></div>
+<section id="gatewayOptions" hidden><h2><span data-i18n="gatewayOptions">Gateway options</span></h2><label><span data-i18n="gatewayPort">Gateway port</span><input id="gatewayPort" type="number" min="1" max="65535" value="9000" required></label>
+<details><summary><span data-i18n="oauthProvider">OAuth provider (optional)</span></summary>
+<label><span data-i18n="issuerURL">Issuer URL</span><input id="oauthIssuer" type="url"></label>
+<label><span data-i18n="introspectionURL">Introspection URL</span><input id="oauthIntrospectionURL" type="url"></label>
+<label><span data-i18n="clientID">Client ID</span><input id="oauthClientID"></label>
+<label><span data-i18n="secretFile">Client secret file</span><input id="oauthSecretFile"></label></details></section>
+<section id="tunnelSetup" hidden><h2><span data-i18n="publicTunnel">Public tunnel</span></h2><p><span data-i18n="tunnelHelp">Create a stable HTTPS endpoint using an installed tunnel provider, or configure an existing endpoint below.</span></p>
+<form id="tunnelForm"><label><span data-i18n="tunnelProvider">Tunnel provider</span><select id="tunnelProvider"></select></label>
 <div id="providerFields"></div>
-<label class="check"><input id="startAfterProvision" type="checkbox" checked> Install and start the gateway automatically</label>
-<button id="provisionTunnel">Create tunnel &amp; configure gateway</button></form>
+<label class="check"><input id="startAfterProvision" type="checkbox" checked> <span data-i18n="autoStart">Install and start the gateway automatically</span></label>
+<button id="provisionTunnel"><span data-i18n="createTunnel">Create tunnel &amp; configure gateway</span></button></form>
 <p id="tunnelResult" role="status"></p></section>
-<section id="configuration"><h2>Use an existing HTTPS endpoint</h2><p>Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port. <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer">Cloudflare provisioning guide</a></p>
+<section id="configuration"><h2><span data-i18n="existingEndpoint">Use an existing HTTPS endpoint</span></h2><p><span data-i18n="existingHelp">Enter the HTTPS hostname configured for your tunnel. The gateway listens on a separate local port.</span> <a href="https://github.com/company-notes/local-mcp-gateway/blob/main/docs/CloudflareProvisioning.md" target="_blank" rel="noopener noreferrer"><span data-i18n="cloudflareGuide">Cloudflare provisioning guide</span></a></p>
 <form id="configurationForm">
-<label>Public HTTPS URL<input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
+<label><span data-i18n="publicURL">Public HTTPS URL</span><input id="publicURL" type="url" placeholder="https://mcp-device.example.com" required></label>
 
-<button>Save configuration</button></form></section>
+<button><span data-i18n="saveConfiguration">Save configuration</span></button></form></section>
 <div id="configuredView" hidden>
-<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p>Remove and reinstall an offline background service to restart it.</p></div>
-<div class="actions"><button id="installService">Install &amp; start service</button>
-<button id="uninstallService" class="secondary">Remove service</button></div></section>
-<section><div class="sectionTitle"><div><h2>Registered MCP servers <span id="serviceCount"></span></h2><p>Each server has an independent URL and access credential.</p></div>
-<button id="addService">Register MCP</button></div>
+<section class="runtime"><div><h2><span data-i18n="backgroundGateway">Background gateway</span></h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p><span data-i18n="restartHelp">Remove and reinstall an offline background service to restart it.</span></p></div>
+<div class="actions"><button id="installService"><span data-i18n="installService">Install &amp; start service</span></button>
+<button id="uninstallService" class="secondary"><span data-i18n="removeService">Remove service</span></button></div></section>
+<section><div class="sectionTitle"><div><h2><span data-i18n="registeredServers">Registered MCP servers</span> <span id="serviceCount"></span></h2><p><span data-i18n="registeredHelp">Each server has an independent URL and access credential.</span></p></div>
+<button id="addService"><span data-i18n="registerMCP">Register MCP</span></button></div>
 <div id="services"></div></section>
-<section id="registerPanel" hidden><h2 id="registerTitle">Register MCP</h2>
-<form id="registerForm"><label>Service name<input id="serviceName" required maxlength="63" placeholder="desktop"></label>
-<label>Local MCP endpoint<input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
-<label>Upstream bearer credential file (optional)<input id="upstreamSecretFile" placeholder="Absolute path to local token file"></label>
-<label class="check"><input id="oauthEnabled" type="checkbox"> Enable OAuth (requires configured provider)</label>
-<div class="actions"><button id="saveService">Register</button><button id="cancelService" type="button" class="secondary">Cancel</button></div></form></section>
-<section id="tokenPanel" hidden><h2>Remote bearer token</h2><p>Copy this credential now. Issuing a new token replaces the previous one.</p>
-<input id="issuedToken" readonly aria-label="Issued bearer token"><div class="actions"><button id="copyToken">Copy token</button>
-<button id="closeToken" class="secondary">Close</button></div></section>
+<section id="registerPanel" hidden><h2 id="registerTitle" data-i18n="registerMCP">Register MCP</h2>
+<form id="registerForm"><label><span data-i18n="serviceName">Service name</span><input id="serviceName" required maxlength="63" placeholder="desktop"></label>
+<label><span data-i18n="localEndpoint">Local MCP endpoint</span><input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
+<label><span data-i18n="upstreamSecret">Upstream bearer credential file (optional)</span><input id="upstreamSecretFile" placeholder="Absolute path to local token file" data-i18n-placeholder="upstreamPlaceholder"></label>
+<label class="check"><input id="oauthEnabled" type="checkbox"> <span data-i18n="enableOAuth">Enable OAuth (requires configured provider)</span></label>
+<div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
+<section id="tokenPanel" hidden><h2><span data-i18n="remoteToken">Remote bearer token</span></h2><p><span data-i18n="tokenHelp">Copy this credential now. Issuing a new token replaces the previous one.</span></p>
+<input id="issuedToken" readonly aria-label="Issued bearer token" data-i18n-aria="issuedToken"><div class="actions"><button id="copyToken"><span data-i18n="copyToken">Copy token</span></button>
+<button id="closeToken" class="secondary"><span data-i18n="close">Close</span></button></div></section>
 </div></div>
 </main></body></html>"""
     _CSS = """*{box-sizing:border-box} [hidden]{display:none!important}
@@ -84,7 +85,7 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:aut
 .service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
 .url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
 #notice:not(:empty){background:#fff;border-left:3px solid #174c86;padding:12px 16px;color:#24354b}#notice.error{border-color:#b42318;color:#b42318}
-#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace;margin-bottom:14px}
+.languageControl{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.languageControl select{margin:0;width:auto}#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace;margin-bottom:14px}
 @media(max-width:640px){.brand span{display:none}main{padding:16px}section{padding:16px}header{padding:16px}}
 """
     _JS = """'use strict';
@@ -94,6 +95,11 @@ class ManagementUI {
         this.editing = null;
         this.state = null;
         this.providers = [];
+        this.localization = new ManagementLocalization();
+    }
+
+    t(key, values) {
+        return this.localization.translate(key, values);
     }
 
     element(id) {
@@ -115,12 +121,12 @@ class ManagementUI {
             this.element('login').hidden = false;
             this.element('dashboard').hidden = true;
             this.element('refresh').hidden = true;
-            throw new Error('Unlock management with the correct key.');
+            throw new Error(this.t('unlockError'));
         }
 
         const result = await response.json();
         if (!response.ok) {
-            throw new Error(result.error || 'Management request failed.');
+            throw new Error(result.error ? this.t('errorDetail', {detail: result.error}) : this.t('requestFailed'));
         }
         return result;
     }
@@ -155,13 +161,17 @@ class ManagementUI {
         this.element('configuration').hidden = this.state.configured;
         this.element('gatewayOptions').hidden = this.state.configured;
         this.element('configuredView').hidden = !this.state.configured;
-        if (!this.state.configured) {
+        this.renderState();
+    }
+
+    renderState() {
+        if (!this.state || !this.state.configured) {
             return;
         }
 
-        this.element('publicAddress').textContent = this.state.publicURL + ' · local port ' + this.state.port;
-        const installed = this.state.installed ? 'Background service installed' : 'Background service not installed';
-        const listening = this.state.listening ? 'Local gateway port is listening' : 'Local gateway port is offline';
+        this.element('publicAddress').textContent = this.state.publicURL + this.t('localPort', {port: this.state.port});
+        const installed = this.state.installed ? this.t('installed') : this.t('notInstalled');
+        const listening = this.state.listening ? this.t('listening') : this.t('offline');
         this.element('gatewayStatus').textContent = installed + ' · ' + listening;
         this.element('uninstallService').disabled = !this.state.installed;
         this.element('installService').disabled = this.state.listening || this.state.installed;
@@ -175,7 +185,7 @@ class ManagementUI {
         const select = this.element('tunnelProvider');
         select.replaceChildren();
         for (const provider of this.providers) {
-            const option = this.text('option', provider.name);
+            const option = this.text('option', this.localization.providerText(provider, 'name'));
             option.value = provider.id;
             select.append(option);
         }
@@ -194,14 +204,14 @@ class ManagementUI {
             return;
         }
 
-        container.append(this.text('p', this.provider.description));
+        container.append(this.text('p', this.localization.providerText(this.provider, 'description')));
         for (const field of this.provider.fields) {
-            const label = this.text('label', field.label);
+            const label = this.text('label', this.localization.providerText(field, 'label'));
             const input = document.createElement('input');
             input.id = 'provider-' + field.id;
             input.type = field.type;
             input.required = field.required;
-            input.placeholder = field.placeholder || '';
+            input.placeholder = this.localization.providerText(field, 'placeholder');
             if (field.type !== 'password') {
                 input.value = field.value || '';
             }
@@ -232,19 +242,19 @@ class ManagementUI {
         const options = this.gatewayOptions();
         const button = this.element('provisionTunnel');
         button.disabled = true;
-        this.notify('Creating or reconciling tunnel…');
-        this.element('tunnelResult').textContent = 'Creating or reconciling tunnel…';
+        this.notify(this.t('creating'));
+        this.element('tunnelResult').textContent = this.t('creating');
         try {
             const result = await this.request('tunnel-providers/' + encodeURIComponent(this.provider.id) + '/deployment',
                                               'PUT', {fields, ...options});
-            this.element('tunnelResult').textContent = result.publicURL + ' · Connector configured; verify public connectivity.';
+            this.element('tunnelResult').textContent = result.publicURL + this.t('connectorConfigured');
             await this.refresh();
 
             if (this.element('startAfterProvision').checked && !this.state.installed && !this.state.listening) {
                 await this.background('PUT');
             }
 
-            this.notify('Tunnel and gateway configuration saved.');
+            this.notify(this.t('tunnelSaved'));
         } catch (error) {
             this.element('tunnelResult').textContent = '';
             throw error;
@@ -279,14 +289,14 @@ class ManagementUI {
 
     async copy(value) {
         await navigator.clipboard.writeText(value);
-        this.notify('Copied to clipboard.');
+        this.notify(this.t('copied'));
     }
 
     renderServices() {
         const container = this.element('services');
         container.replaceChildren();
         if (!this.state.services.length) {
-            container.append(this.text('p', 'No MCP servers registered yet. Register a running local MCP to get started.'));
+            container.append(this.text('p', this.t('emptyServices')));
             return;
         }
 
@@ -294,24 +304,24 @@ class ManagementUI {
             const card = this.text('article', '', 'service');
             const head = this.text('div', '', 'serviceHead');
             head.append(this.text('span', service.name, 'serviceName'),
-                        this.text('span', (service.enabled ? 'Enabled' : 'Disabled') +
+                        this.text('span', (service.enabled ? this.t('enabled') : this.t('disabled')) +
                                   (service.oauth_enabled ? ' · OAuth' : ' · Bearer'), 'status'));
             const url = this.text('p', service.public_url, 'url');
-            const local = this.text('p', 'Upstream: ' + service.upstream_endpoint, 'local');
+            const local = this.text('p', this.t('upstream', {endpoint: service.upstream_endpoint}), 'local');
             const buttons = this.text('div', '', 'actions');
             const path = 'services/' + encodeURIComponent(service.name);
-            buttons.append(this.action('Copy URL', () => this.copy(service.public_url)),
-                           this.action('Edit', () => this.showRegistration(service)),
-                           this.action(service.enabled ? 'Disable' : 'Enable',
+            buttons.append(this.action(this.t('copyURL'), () => this.copy(service.public_url)),
+                           this.action(this.t('edit'), () => this.showRegistration(service)),
+                           this.action(service.enabled ? this.t('disable') : this.t('enable'),
                                        () => this.change(path, 'PATCH', {enabled: !service.enabled})),
-                           this.action('Issue token', () => this.issueToken(service)),
-                           this.action('Revoke token', async () => {
-                               if (confirm('Revoke the bearer token for ' + service.name + '?')) {
+                           this.action(this.t('issueToken'), () => this.issueToken(service)),
+                           this.action(this.t('revokeToken'), async () => {
+                               if (confirm(this.t('confirmRevoke', {name: service.name}))) {
                                    await this.change(path + '/token', 'DELETE');
                                }
                            }),
-                           this.action('Unregister', async () => {
-                               if (confirm('Unregister ' + service.name + '? Its name remains reserved.')) {
+                           this.action(this.t('unregister'), async () => {
+                               if (confirm(this.t('confirmUnregister', {name: service.name}))) {
                                    await this.change(path, 'DELETE');
                                }
                            }, 'danger'));
@@ -325,8 +335,8 @@ class ManagementUI {
         this.element('registerForm').reset();
         this.element('serviceName').readOnly = Boolean(service);
         this.element('oauthEnabled').disabled = Boolean(service) || !this.state.oauthConfigured;
-        this.element('registerTitle').textContent = service ? 'Edit MCP' : 'Register MCP';
-        this.element('saveService').textContent = service ? 'Save changes' : 'Register';
+        this.element('registerTitle').textContent = service ? this.t('editMCP') : this.t('registerMCP');
+        this.element('saveService').textContent = service ? this.t('saveChanges') : this.t('register');
         if (service) {
             this.element('serviceName').value = service.name;
             this.element('endpoint').value = service.upstream_endpoint;
@@ -338,14 +348,14 @@ class ManagementUI {
     }
 
     async change(path, method, data) {
-        this.notify('Saving changes…');
+        this.notify(this.t('saving'));
         await this.request(path, method, data);
         await this.refresh();
-        this.notify('Changes saved.');
+        this.notify(this.t('saved'));
     }
 
     async issueToken(service) {
-        if (!confirm('Issue a new token for ' + service.name + '? Any previous token will stop working.')) {
+        if (!confirm(this.t('confirmIssue', {name: service.name}))) {
             return;
         }
 
@@ -356,7 +366,7 @@ class ManagementUI {
     }
 
     async background(method) {
-        if (method === 'DELETE' && !confirm('Remove the background gateway service? Remote MCP calls will stop.')) {
+        if (method === 'DELETE' && !confirm(this.t('confirmRemove'))) {
             return;
         }
 
@@ -370,7 +380,30 @@ class ManagementUI {
         }
     }
 
+    changeLanguage() {
+        this.localization.select(this.element('languageSelect').value);
+        const selected = this.element('tunnelProvider').value;
+        const fields = this.provider ? this.provider.fields : [];
+        const values = new Map(fields.map(field => [field.id, this.element('provider-' + field.id).value]));
+        if (this.providers.length) {
+            this.renderProviders();
+            this.element('tunnelProvider').value = selected;
+            this.renderProviderFields();
+            for (const [id, value] of values) {
+                this.element('provider-' + id).value = value;
+            }
+        }
+
+        this.renderState();
+        this.element('registerTitle').textContent = this.t(this.editing ? 'editMCP' : 'registerMCP');
+        this.element('saveService').textContent = this.t(this.editing ? 'saveChanges' : 'register');
+        this.element('notice').textContent = '';
+        this.element('tunnelResult').textContent = '';
+    }
+
     async start() {
+        this.localization.apply();
+        this.bind('languageSelect', 'change', () => this.changeLanguage());
         const fragment = location.hash.slice(1);
         if (fragment) {
             this.key = fragment;

@@ -16,6 +16,7 @@ from aiohttp import web
 from .Logging import Logging
 from .Management import Management
 from .ManagementPage import ManagementPage
+from .ManagementTranslations import ManagementTranslations
 from .Settings import SecretFile
 from .TunnelProviders import TunnelProviders
 
@@ -212,6 +213,7 @@ class ManagementServer:
         app.router.add_get('/', ManagementPage.index)
         app.router.add_get('/assets/management.css', ManagementPage.styles)
         app.router.add_get('/assets/management.js', ManagementPage.script)
+        app.router.add_get('/assets/translations.js', ManagementTranslations.script)
         app.router.add_get('/identity', self._identity)
         app.router.add_get('/api/state', self._state)
         app.router.add_put('/api/configuration', self._configuration)

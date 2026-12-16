@@ -11,21 +11,59 @@
       "label": "Domain / Cloudflare zone",
       "type": "text",
       "required": true,
-      "placeholder": "example.com"
+      "placeholder": "example.com",
+      "translations": {
+        "zh-TW": {
+          "label": "網域 / Cloudflare 區域",
+          "placeholder": "example.com"
+        },
+        "zh-CN": {
+          "label": "域名 / Cloudflare 区域",
+          "placeholder": "example.com"
+        }
+      }
     },
     {
       "id": "apiToken",
       "label": "Cloudflare API token",
       "type": "password",
       "required": false,
-      "placeholder": "Enter token or use CLOUDFLARE_API_TOKEN"
+      "placeholder": "Enter token or use CLOUDFLARE_API_TOKEN",
+      "translations": {
+        "zh-TW": {
+          "label": "Cloudflare API Token",
+          "placeholder": "輸入 Token 或使用 CLOUDFLARE_API_TOKEN"
+        },
+        "zh-CN": {
+          "label": "Cloudflare API Token",
+          "placeholder": "输入 Token 或使用 CLOUDFLARE_API_TOKEN"
+        }
+      }
     },
     {
       "id": "deviceID",
       "label": "Device name (optional)",
       "type": "text",
       "required": false,
-      "placeholder": "Automatically assigned if empty"
+      "placeholder": "Automatically assigned if empty",
+      "translations": {
+        "zh-TW": {
+          "label": "裝置名稱（選填）",
+          "placeholder": "留空時自動分配"
+        },
+        "zh-CN": {
+          "label": "设备名称（可选）",
+          "placeholder": "留空时自动分配"
+        }
+      }
     }
-  ]
+  ],
+  "translations": {
+    "zh-TW": {
+      "description": "在 Cloudflare 網域建立固定 HTTPS 主機名稱，並啟動本機連接器。"
+    },
+    "zh-CN": {
+      "description": "在 Cloudflare 域名中创建固定 HTTPS 主机名，并启动本地连接器。"
+    }
+  }
 }

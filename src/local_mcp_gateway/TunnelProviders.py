@@ -45,7 +45,7 @@ class TunnelProvider:
                         for field in fields]
 
         return {'id': self.id, 'name': self._manifest['name'], 'description': self._manifest['description'],
-                'fields': publicFields}
+                'fields': publicFields, 'translations': self._manifest.get('translations', {})}
 
     def _execute(self, operation, data):
         request = {'protocolVersion': 1, 'operation': operation, 'stateDirectory': str(self._dataPath), **data}
