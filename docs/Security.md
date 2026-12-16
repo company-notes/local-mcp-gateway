@@ -8,7 +8,7 @@ This document defines the trust contract between the gateway, authorization serv
 |---|---|
 | Tunnel Connector | Establishes a Cloudflare connection using a device-specific Tunnel Token. This token is exclusively for connecting to Cloudflare. |
 | Remote MCP Client | Uses an OAuth access token or an administrator-issued service-specific bearer token to call authorized MCP services. |
-| Local Administrator | Manages registry entries, access policies, and credentials through the CLI and OS-protected local data directory. |
+| Local Administrator | Manages registry entries, access policies, and credentials through the management interface or CLI and OS-protected local data directory. |
 
 Each identity has its own permissions and revocation mechanism. A Tunnel Token cannot substitute for an MCP access token. Knowing a public URL does not grant permission to operate a service.
 
@@ -62,7 +62,7 @@ flowchart LR
     subgraph Local["Managed customer device"]
         Gateway["Gateway public data entry point<br/>Bound to loopback"]
         Admin["Local Administrator"]
-        IPC["CLI / OS-protected local storage"]
+        IPC["Web management :9001 / CLI<br/>OS-protected local storage"]
         R[("Registry")]
         MCP["Local MCP<br/>Loopback / privilege isolation"]
         Admin --> IPC --> R
@@ -71,7 +71,7 @@ flowchart LR
     end
 ```
 
-- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Registry management uses local OS permissions and remains separate from the public HTTP router.
+- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Registry management uses local OS permissions and remains separate from the public HTTP router. The browser administration process binds exclusively to 127.0.0.1 on a separate port, validates Host and Origin, rejects cross-site requests, and requires a separate high-entropy management key for every API operation. The key is stored in the private data directory; the launcher verifies the existing management process using an HMAC challenge before opening the browser. The key is transferred through a URL fragment and kept in browser session storage. Responses disable caching and framing; scripts and styles are served locally. Expose only the gateway data port through the tunnel.
 - Loopback isolates external networks but cannot protect against untrusted local processes. Highly privileged MCP servers require OS account or process isolation, dedicated local upstream credentials, or permission-protected transport, with appropriate operation confirmation in the business layer. Run the gateway and MCP servers with least privilege.
 - The registry accepts explicitly registered local HTTP endpoints. Parse and validate scheme, host, port, and path; use a loopback allowlist to prevent arbitrary forwarding, SSRF (Server-Side Request Forgery), DNS rebinding (crossing the local security boundary through DNS changes), path traversal, and cross-service routing.
 - Validate Host and Origin against the configured public hostname. Reject untrusted origins when the Origin header is present. Reconstruct upstream Host according to the registered local service configuration. Maintain effective Origin validation at both the gateway and upstream service.

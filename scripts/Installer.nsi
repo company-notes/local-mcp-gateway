@@ -16,11 +16,15 @@ RequestExecutionLevel user
 Section "Install"
     SetShellVarContext current
     IfFileExists "$INSTDIR\mcp-gateway.exe" 0 fresh
+    ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LocalMCPGateway" "DisplayVersion"
+    StrCmp $1 "0.1.0" stopGateway
     ClearErrors
-    ExecWait '"$INSTDIR\mcp-gateway.exe" manage --stop' $0
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" manage --stop' $0
     IfErrors failed
     StrCmp $0 0 0 failed
-    ExecWait '"$INSTDIR\mcp-gateway.exe" service uninstall' $0
+    stopGateway:
+    ClearErrors
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" service uninstall' $0
     IfErrors failed
     StrCmp $0 0 0 failed
     RMDir /r "$INSTDIR\_internal"
@@ -51,7 +55,11 @@ SectionEnd
 Section "Uninstall"
     SetShellVarContext current
     ClearErrors
-    ExecWait '"$INSTDIR\mcp-gateway.exe" service uninstall' $0
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" manage --stop' $0
+    IfErrors failed
+    StrCmp $0 0 0 failed
+    ClearErrors
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" service uninstall' $0
     IfErrors failed
     StrCmp $0 0 0 failed
     Delete "$SMSTARTUP\Local MCP Gateway.lnk"

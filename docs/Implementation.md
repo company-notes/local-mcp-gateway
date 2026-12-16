@@ -6,7 +6,7 @@ This document translates the [overall architecture](README.md) into deliverable 
 
 ```mermaid
 flowchart TD
-    A["Persistent local gateway<br/>Registry + protected local CLI"]
+    A["Persistent local gateway<br/>Registry + local Web management / CLI"]
     B["HTTP Reverse Proxy<br/>Streamable HTTP / SSE"]
     C["Service-level authorization<br/>OAuth / Bearer / Auditing"]
     D["Cloudflare provisioning<br/>One tunnel per device"]
@@ -16,7 +16,7 @@ flowchart TD
 
 | Workstream | Completion criteria |
 |---|---|
-| Gateway core | Persistent service, durable registry, CLI, service updates and disablement |
+| Gateway core | Persistent service, durable registry, Web management, CLI, service updates and disablement |
 | HTTP data plane | Arbitrary local Streamable HTTP MCP servers can connect through registration, with correct streaming and error semantics |
 | Authentication and authorization | Shared OAuth authorization, bearer access, cross-service isolation, revocation, quotas, and security logs |
 | Deployment | Named Tunnel, DNS, cloudflared, and gateway service configuration, including recovery and retirement workflows |
@@ -36,12 +36,13 @@ Use mature HTTP proxy, persistent storage, OAuth/token validation libraries, and
 | OAuth | Metadata discovery, client registration, PKCE, resource/audience, consent, token expiry, refresh, and revocation, verified with actual target AI clients. |
 | Bearer | Correct service tokens work; expired, revoked, cross-device, and cross-service tokens are rejected; rotation invalidates the previous token. |
 | Trust boundaries | Reject unauthorized requests and spoofed Host/Origin; public routes cannot reach registry management; test SSRF, path traversal, forged forwarding headers, and direct local access risks. |
+| Browser management | Configure a fresh installation, register multiple services, issue/revoke credentials, update endpoints, disable and unregister, and verify the same registry through the CLI. On Windows, install and remove the background gateway through the browser. |
 | Resources | Request, response, and concurrency limits are enforced; long SSE streams leave capacity for ordinary calls; overload and cancellation do not trigger duplicate tool execution. |
 | Operations | New-device provisioning, failure retries, token rotation, device reinstallation and retirement; account resources and costs are traceable. |
 
 ## 3. Development and test commands
 
-The test suite uses the actual CLI, subprocesses, live HTTP services, a persistent SQLite registry, and an MCP SDK client/server. The focused scenario is `tests/CoreFlowTest.py`. Run it on each code change; run the complete suite for releases and refactors:
+The test suite uses the actual CLI, subprocesses, live HTTP services, a persistent SQLite registry, an MCP SDK client/server, and Selenium with a real Chrome browser for the administration workflow. Set LOCAL_MCP_GATEWAY_TEST_BROWSER=1 to enable browser scenarios on a development machine with Chrome installed; the build workflow enables them automatically. The focused scenario is `tests/CoreFlowTest.py`. Run it on each code change; run the complete suite for releases and refactors:
 
 ```bash
 python -m pip install . -r REQUIREMENTS_TEST.txt

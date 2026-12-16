@@ -46,14 +46,14 @@ class ManagementPage:
 <label>Client secret file<input id="oauthSecretFile"></label></details>
 <button>Save configuration</button></form></section>
 <div id="configuredView" hidden>
-<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p>To restart an offline installed service, remove it and install it again.</p></div>
+<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p>Remove and reinstall an offline background service to restart it.</p></div>
 <div class="actions"><button id="installService">Install &amp; start service</button>
 <button id="uninstallService" class="secondary">Remove service</button></div></section>
 <section><div class="sectionTitle"><div><h2>Registered MCP servers <span id="serviceCount"></span></h2><p>Each server has an independent URL and access credential.</p></div>
 <button id="addService">Register MCP</button></div>
 <div id="services"></div></section>
 <section id="registerPanel" hidden><h2 id="registerTitle">Register MCP</h2>
-<form id="registerForm"><label>Service name<input id="serviceName" required pattern="[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" placeholder="desktop"></label>
+<form id="registerForm"><label>Service name<input id="serviceName" required maxlength="63" placeholder="desktop"></label>
 <label>Local MCP endpoint<input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
 <label>Upstream bearer credential file (optional)<input id="upstreamSecretFile" placeholder="Absolute path to local token file"></label>
 <label class="check"><input id="oauthEnabled" type="checkbox"> Enable OAuth (requires configured provider)</label>
@@ -242,6 +242,7 @@ class ManagementUI {
     }
 
     async change(path, method, data) {
+        this.notify('Saving changes…');
         await this.request(path, method, data);
         await this.refresh();
         this.notify('Changes saved.');

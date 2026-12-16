@@ -52,6 +52,11 @@ class ManagementFlowTest(ManagementTestBase):
         self.assertEqual(self.callTool('desktop', token), 'desktop', 'Gateway forwards the local credential')
         self.assertEqual(self.callSDKTool('system', systemToken), 'system', 'Independent SDK MCP remains available')
 
+        replacement = self.startSDKMCP('replacement')
+        self.page.updateEndpoint('system', replacement)
+        self.assertEqual(self.callSDKTool('system', systemToken), 'replacement', 'Editing retains the service credential')
+        self.page.waitForText('services', self.publicURL + '/system/mcp')
+
         self.page.serviceAction('desktop', 'Disable')
         self.page.waitForText('services', 'Disabled')
         with self.request('desktop', token) as response:
@@ -62,8 +67,13 @@ class ManagementFlowTest(ManagementTestBase):
         self.assertEqual([entry['name'] for entry in json.loads(self.cli('list'))], ['system'],
                          'CLI and browser share the persisted registry')
 
+        self.page.serviceAction('system', 'Revoke token', confirm=True)
+        self.page.waitForText('notice', 'Changes saved.')
+        with self.request('system', systemToken) as response:
+            self.assertEqual(response.status_code, 401, 'Browser revokes the remote token')
+
         if installedService:
             self.page.click('uninstallService')
-            self.page._wait.until(lambda browser: browser.switch_to.alert).accept()
+            self.page.confirm()
             self.page.waitForText('gatewayStatus', 'Background service not installed')
             self.assertGatewayStopped()

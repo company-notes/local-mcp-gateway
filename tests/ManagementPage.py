@@ -45,7 +45,16 @@ class ManagementPage:
             (By.XPATH, f"//article[.//span[@class='serviceName' and text()='{name}']]")))
         card.find_element(By.XPATH, f".//button[text()='{label}']").click()
         if confirm:
-            self._wait.until(EC.alert_is_present()).accept()
+            self.confirm()
+
+    def confirm(self):
+        self._wait.until(EC.alert_is_present()).accept()
+
+    def updateEndpoint(self, name, endpoint):
+        self.serviceAction(name, 'Edit')
+        self.fill('endpoint', endpoint)
+        self.click('saveService')
+        self.waitForText('services', endpoint)
 
     def issueToken(self, name):
         self.serviceAction(name, 'Issue token', confirm=True)

@@ -73,10 +73,30 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Installed executable failed' }
             python -m unittest discover -s tests -p "*Test.py" -v
             if ($LASTEXITCODE -ne 0) { throw 'Installed runtime tests failed' }
+            $shell = New-Object -ComObject WScript.Shell
+            $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Local MCP Gateway/Local MCP Gateway.lnk'
+            $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Local MCP Gateway.lnk'
+            if (!(Test-Path $shortcut) -or !(Test-Path $startup)) { throw 'Management shortcuts missing' }
+            $link = $shell.CreateShortcut($shortcut)
+            if ($link.TargetPath -ne (Join-Path $installDir 'mcp-gateway-background.exe') -or $link.Arguments -ne 'manage --open') { throw 'Management shortcut is invalid' }
+            $process = Start-Process -FilePath $startup -PassThru
+            $deadline = (Get-Date).AddSeconds(30)
+            while ($true) {
+              try {
+                $response = Invoke-WebRequest -Uri 'http://127.0.0.1:9001/' -TimeoutSec 2 -UseBasicParsing
+                if ($response.StatusCode -eq 200 -and $response.Content -match 'Local MCP Gateway') { break }
+              } catch {
+                if ((Get-Date) -ge $deadline) { throw }
+                Start-Sleep -Milliseconds 200
+              }
+              if ((Get-Date) -ge $deadline) { throw 'Management did not start from its startup shortcut' }
+            }
           } finally {
             $uninstall = Start-Process -FilePath (Join-Path $installDir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
             if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed: $($uninstall.ExitCode)" }
             if (Test-Path (Join-Path $installDir 'mcp-gateway.exe')) { throw 'Installed executable remains' }
+            if (Test-Path (Join-Path $installDir 'mcp-gateway-background.exe')) { throw 'Background executable remains' }
+            if (Test-Path (Join-Path ([Environment]::GetFolderPath('Startup')) 'Local MCP Gateway.lnk')) { throw 'Management startup shortcut remains' }
           }
       - uses: actions/upload-artifact@v4
         with:

@@ -21,7 +21,7 @@ flowchart TB
         CF["cloudflared<br/>Persistent tunnel connector"]
         GW["Local MCP Gateway<br/>Authentication, authorization, rate limiting, HTTP routing"]
         REG[("Local Registry<br/>Persistent service registrations")]
-        CLI["Local CLI<br/>OS-protected local storage"]
+        CLI["Local Web management :9001 / CLI<br/>OS-protected local storage"]
         M1["Android MCP :3001"]
         M2["Internal System MCP :3002"]
         M3["Other MCP :3003"]
@@ -64,18 +64,18 @@ Each managed device receives a persistent Device ID, one Named Tunnel, and one H
 
 These hostnames, ports, and device names are illustrative. Production deployments follow the naming convention in [Deployment and Operations](Deployment.md).
 
-After the gateway and cloudflared are installed, a developer starts a local HTTP MCP server, registers it through the local CLI (command-line interface), and receives a stable public URL. The URL is then configured in the cloud AI application. The user authorizes access to the corresponding service, and the gateway protects subsequent requests.
+After the gateway and cloudflared are installed, a developer starts a local HTTP MCP server, registers it through the local browser-based management interface or CLI (command-line interface), and receives a stable public URL. The URL is then configured in the cloud AI application. The user authorizes access to the corresponding service, and the gateway protects subsequent requests.
 
 A service restart, local port change, or device IP change preserves the remote configuration as long as the existing service name and device hostname are retained. All MCP servers share one Named Tunnel while retaining independent URLs, permissions, and lifecycles.
 
 ## 4. Core design principles
 
-- **Registration-based publishing:** Every published service is managed through the local registry. Existing third-party HTTP MCP servers can be registered through the CLI; custom servers can invoke the same local CLI.
+- **Registration-based publishing:** Every published service is managed through the local registry. Existing third-party HTTP MCP servers can be registered through the management page; custom servers can invoke the local CLI.
 - **Centralized authentication:** The gateway is the security boundary for public MCP endpoints. Business MCP servers implement their local protocol and business logic. Services with their own authentication can use separately configured upstream credentials.
 - **Transport independence:** The gateway exposes an HTTP service. Cloudflare Named Tunnel is the standard deployment transport; its selection and maintenance remain independent of registry, routing, and security logic.
 - **Low maintenance overhead:** Use mature tunnel and OAuth components, with minimal custom code for registration, routing, authorization, and operations.
 - **Transparent proxying:** Preserve each MCP server's protocol and tool inventory. Operate primarily at the HTTP layer so that MCP servers remain independent.
-- **Secure defaults:** Remote business requests require authorization by default. The local management interface is isolated from the public HTTP entry point. See [Authentication and Security](Security.md) for the complete security contract.
+- **Secure defaults:** Remote business requests require authorization by default. The local management interface runs on a separate loopback port from the public HTTP entry point. See [Authentication and Security](Security.md) for the complete security contract.
 
 ## 5. Documentation map
 

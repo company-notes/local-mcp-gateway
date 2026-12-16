@@ -121,10 +121,14 @@ class WindowsServiceManager(ServiceManager):
         self._taskName = self._TASK_PREFIX + self._sid
 
     @property
+    def _taskQuery(self):
+        return f"Get-ScheduledTask | Where-Object {{ $_.TaskName -eq '{self._taskName}' -and $_.TaskPath -eq '\\' }}"
+
+    @property
     def installed(self):
-        script = f"(Get-ScheduledTask | Where-Object {{ $_.TaskName -eq '{self._taskName}' -and $_.TaskPath -eq '\\\\' }}).Count"
+        script = f"$ErrorActionPreference = 'Stop'; @({self._taskQuery}).Count"
         result = self._run('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script, capture_output=True)
-        return result.stdout.strip() != '0'
+        return int(result.stdout.strip()) > 0
 
     def _buildTask(self):
         sid = self._sid
@@ -159,7 +163,7 @@ class WindowsServiceManager(ServiceManager):
     def uninstall(self):
         script = f"""
 $ErrorActionPreference = 'Stop'
-$task = Get-ScheduledTask | Where-Object {{ $_.TaskName -eq '{self._taskName}' -and $_.TaskPath -eq '\\' }}
+$task = {self._taskQuery}
 if ($null -ne $task) {{
     if ($task.State -eq 'Running') {{
         Stop-ScheduledTask -InputObject $task
