@@ -1,8 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
+import os
+from pathlib import Path
+
 from tests.ManagementTestBase import ManagementBrowserTestBase
 
 
-class ManagementLanguageTest(ManagementBrowserTestBase):
+class LanguageTestBase(ManagementBrowserTestBase):
+    def managementOptions(self):
+        if os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY'):
+            return []
+
+        return ['--providers-dir', str(Path(__file__).resolve().parents[1] / 'providers')]
+
+
+class ManagementLanguageTest(LanguageTestBase):
     browserLanguage = 'zh-TW'
 
     def testBrowserLanguageAndManualPreference(self):
@@ -27,7 +38,7 @@ class ManagementLanguageTest(ManagementBrowserTestBase):
         self.assertEqual(self.page.language, 'en', 'English remains selectable')
 
 
-class SimplifiedBrowserLanguageTest(ManagementBrowserTestBase):
+class SimplifiedBrowserLanguageTest(LanguageTestBase):
     browserLanguage = 'zh-CN'
 
     def testSimplifiedBrowserDefault(self):

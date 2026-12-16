@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from local_mcp_gateway.Logging import Logging
-from providers.Cloudflare.WindowsJob import WindowsJob
+from local_mcp_gateway.WindowsJob import WindowsJob
 
 
 class ConnectorRunner:
