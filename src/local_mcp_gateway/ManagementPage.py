@@ -26,7 +26,7 @@ class ManagementPage:
 <script defer src="/assets/management.js"></script>
 </head>
 <body>
-<header><div class="brand">Local MCP Gateway <span><span data-i18n="administration">LOCAL ADMINISTRATION</span></span></div>
+<header><div class="brand">Local MCP Gateway <span data-i18n="administration">LOCAL ADMINISTRATION</span></div>
 <div class="actions"><label class="languageControl"><span data-i18n="language">Language</span><select id="languageSelect" data-i18n-aria="language"><option value="en">English</option><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option></select></label><button id="refresh" class="secondary" hidden><span data-i18n="refresh">Refresh</span></button></div></header>
 <main>
 <section id="login"><h1><span data-i18n="unlockTitle">Unlock management</span></h1>

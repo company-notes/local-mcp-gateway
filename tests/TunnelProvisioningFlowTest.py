@@ -21,7 +21,7 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         providerDirectory = self.directory / 'plugins'
         plugin = providerDirectory / 'Cloudflare'
         plugin.mkdir(parents=True)
-        manifest = json.loads((root / 'providers' / 'Cloudflare' / 'Provider.json').read_text())
+        manifest = json.loads((root / 'providers' / 'Cloudflare' / 'Provider.json').read_text(encoding='utf-8'))
         manifest.update({'executable': sys.executable, 'arguments': ['-m', 'tests.provisioning.RunProvider']})
         (plugin / 'Provider.json').write_text(json.dumps(manifest), encoding='utf-8')
 
