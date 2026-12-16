@@ -61,13 +61,19 @@ class ManagementPage:
 <button id="addService"><span data-i18n="registerMCP">Register MCP</span></button></div>
 <div id="services"></div></section>
 <section id="registerPanel" hidden><h2 id="registerTitle" data-i18n="registerMCP">Register MCP</h2>
-<form id="registerForm"><label><span data-i18n="serviceName">Service name</span><input id="serviceName" required maxlength="63" placeholder="desktop"></label>
+<form id="registerForm"><label><span data-i18n="displayName">Display name</span><input id="displayName" required maxlength="120" data-i18n-placeholder="displayNamePlaceholder"></label>
+<label><span data-i18n="routeSlug">URL slug (optional)</span><input id="serviceName" maxlength="63" pattern="[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?" placeholder="desktop-intervention"></label>
+<p data-i18n="routeSlugHelp">Use lowercase letters, digits or hyphens, or leave blank to generate a permanent route.</p>
 <label><span data-i18n="localEndpoint">Local MCP endpoint</span><input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
 <label><span data-i18n="upstreamSecret">Upstream bearer credential file (optional)</span><input id="upstreamSecretFile" placeholder="Absolute path to local token file" data-i18n-placeholder="upstreamPlaceholder"></label>
 <label class="check"><input id="oauthEnabled" type="checkbox"> <span data-i18n="enableOAuth">Enable OAuth (requires configured provider)</span></label>
 <div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
 <section id="tokenPanel" hidden><h2><span data-i18n="remoteToken">Remote bearer token</span></h2><p><span data-i18n="tokenHelp">Copy this credential now. Issuing a new token replaces the previous one.</span></p>
-<input id="issuedToken" readonly aria-label="Issued bearer token" data-i18n-aria="issuedToken"><div class="actions"><button id="copyToken"><span data-i18n="copyToken">Copy token</span></button>
+<label><span data-i18n="publicURL">Public HTTPS URL</span><input id="issuedURL" readonly></label><button id="copyIssuedURL" class="secondary" data-i18n="copyURL">Copy URL</button>
+<label><span data-i18n="headerKey">HTTP header key</span><input id="issuedHeaderKey" readonly></label><button id="copyHeaderKey" class="secondary" data-i18n="copyHeaderKey">Copy key</button>
+<label><span data-i18n="headerValue">HTTP header value</span><input id="issuedHeaderValue" readonly></label><button id="copyHeaderValue" class="secondary" data-i18n="copyHeaderValue">Copy value</button>
+<label><span data-i18n="fullHeader">Complete HTTP header</span><input id="issuedHeader" readonly></label><button id="copyHeader" class="secondary" data-i18n="copyHeader">Copy header</button>
+<label><span data-i18n="issuedToken">Issued bearer token</span><input id="issuedToken" readonly></label><div class="actions"><button id="copyToken"><span data-i18n="copyToken">Copy token</span></button>
 <button id="closeToken" class="secondary"><span data-i18n="close">Close</span></button></div></section>
 </div></div>
 </main></body></html>"""
@@ -116,6 +122,7 @@ class ManagementUI {
 
         const response = await fetch('/api/' + path, options);
         if (response.status === 401) {
+            this.clearIssuedToken();
             sessionStorage.removeItem('managementKey');
             this.key = '';
             this.element('login').hidden = false;
@@ -306,8 +313,9 @@ class ManagementUI {
 
         for (const service of this.state.services) {
             const card = this.text('article', '', 'service');
+            card.dataset.slug = service.name;
             const head = this.text('div', '', 'serviceHead');
-            head.append(this.text('span', service.name, 'serviceName'),
+            head.append(this.text('span', service.display_name, 'serviceName'),
                         this.text('span', (service.enabled ? this.t('enabled') : this.t('disabled')) +
                                   (service.oauth_enabled ? ' · OAuth' : ' · Bearer'), 'status'));
             const url = this.text('p', service.public_url, 'url');
@@ -320,12 +328,12 @@ class ManagementUI {
                                        () => this.change(path, 'PATCH', {enabled: !service.enabled})),
                            this.action(this.t('issueToken'), () => this.issueToken(service)),
                            this.action(this.t('revokeToken'), async () => {
-                               if (confirm(this.t('confirmRevoke', {name: service.name}))) {
+                               if (confirm(this.t('confirmRevoke', {name: service.display_name}))) {
                                    await this.change(path + '/token', 'DELETE');
                                }
                            }),
                            this.action(this.t('unregister'), async () => {
-                               if (confirm(this.t('confirmUnregister', {name: service.name}))) {
+                               if (confirm(this.t('confirmUnregister', {name: service.display_name}))) {
                                    await this.change(path, 'DELETE');
                                }
                            }, 'danger'));
@@ -338,6 +346,7 @@ class ManagementUI {
         this.editing = service;
         this.element('registerForm').reset();
         this.element('serviceName').readOnly = Boolean(service);
+        this.element('displayName').value = service ? service.display_name : '';
         this.element('oauthEnabled').disabled = Boolean(service) || !this.state.oauthConfigured;
         this.element('registerTitle').textContent = service ? this.t('editMCP') : this.t('registerMCP');
         this.element('saveService').textContent = service ? this.t('saveChanges') : this.t('register');
@@ -359,14 +368,26 @@ class ManagementUI {
     }
 
     async issueToken(service) {
-        if (!confirm(this.t('confirmIssue', {name: service.name}))) {
+        if (!confirm(this.t('confirmIssue', {name: service.display_name}))) {
             return;
         }
 
         const result = await this.request('services/' + encodeURIComponent(service.name) + '/token', 'POST', {days: 90});
+        this.clearIssuedToken();
+        this.element('issuedURL').value = service.public_url;
+        this.element('issuedHeaderKey').value = 'Authorization';
+        this.element('issuedHeaderValue').value = 'Bearer ' + result.token;
+        this.element('issuedHeader').value = this.element('issuedHeaderKey').value + ': ' + this.element('issuedHeaderValue').value;
         this.element('issuedToken').value = result.token;
         this.element('tokenPanel').hidden = false;
         this.element('tokenPanel').scrollIntoView({block: 'nearest'});
+    }
+
+    clearIssuedToken() {
+        for (const id of ['issuedURL', 'issuedHeaderKey', 'issuedHeaderValue', 'issuedHeader', 'issuedToken']) {
+            this.element(id).value = '';
+        }
+        this.element('tokenPanel').hidden = true;
     }
 
     async background(method) {
@@ -430,6 +451,7 @@ class ManagementUI {
         this.bind('cancelService', 'click', () => { this.element('registerPanel').hidden = true; });
         this.bind('registerForm', 'submit', async () => {
             const data = {name: this.element('serviceName').value.trim(),
+                          displayName: this.element('displayName').value.trim(),
                           endpoint: this.element('endpoint').value.trim(),
                           upstreamSecretFile: this.element('upstreamSecretFile').value.trim(),
                           oauth: this.element('oauthEnabled').checked};
@@ -442,11 +464,12 @@ class ManagementUI {
         });
         this.bind('installService', 'click', () => this.background('PUT'));
         this.bind('uninstallService', 'click', () => this.background('DELETE'));
-        this.bind('copyToken', 'click', () => this.copy(this.element('issuedToken').value));
-        this.bind('closeToken', 'click', () => {
-            this.element('issuedToken').value = '';
-            this.element('tokenPanel').hidden = true;
-        });
+        for (const [button, field] of [['copyIssuedURL', 'issuedURL'], ['copyHeaderKey', 'issuedHeaderKey'],
+                                       ['copyHeaderValue', 'issuedHeaderValue'], ['copyHeader', 'issuedHeader'],
+                                       ['copyToken', 'issuedToken']]) {
+            this.bind(button, 'click', () => this.copy(this.element(field).value));
+        }
+        this.bind('closeToken', 'click', () => this.clearIssuedToken());
 
         if (this.key) {
             try {

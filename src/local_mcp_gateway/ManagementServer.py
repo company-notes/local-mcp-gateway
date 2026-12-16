@@ -170,7 +170,8 @@ class ManagementServer:
     async def _register(self, request):
         data = await request.json()
         result = self._management.register(data.get('name', ''), data.get('endpoint', ''),
-                                           data.get('oauth', False), data.get('upstreamSecretFile') or None)
+                                           data.get('oauth', False), data.get('upstreamSecretFile') or None,
+                                           data.get('displayName'))
         return web.json_response(result, status=201)
 
     async def _update(self, request):
@@ -179,7 +180,8 @@ class ManagementServer:
         if 'enabled' in data:
             self._management.registry.setEnabled(name, data['enabled'])
         else:
-            self._management.update(name, data.get('endpoint', ''), data.get('upstreamSecretFile') or None)
+            self._management.update(name, data.get('endpoint', ''), data.get('upstreamSecretFile') or None,
+                                    data.get('displayName'))
 
         return web.json_response(self._management.describe())
 

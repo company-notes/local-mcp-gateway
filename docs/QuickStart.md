@@ -27,9 +27,9 @@ Windows uses a per-user scheduled logon task, Linux uses a systemd user service,
 
 ## 3. Register an MCP
 
-Start a local Streamable HTTP MCP server. In **Registered MCP servers**, select **Register MCP**, enter a unique service name and the full local endpoint, then select **Register**. The registry displays the stable public URL and local endpoint. Use **Copy URL** to configure a remote MCP client.
+Start a local Streamable HTTP MCP server. In **Registered MCP servers**, select **Register MCP**, enter a display name and the full local endpoint. Optionally enter a stable URL slug, or leave it blank for automatic allocation, then select **Register**. The registry displays the stable public URL and local endpoint. Use **Copy URL** to configure a remote MCP client.
 
-Select **Issue token** to create a service-specific bearer credential. Copy it to the authorized client when displayed. Issuing a replacement rotates the previous credential. Use **Edit** to change the upstream endpoint, **Disable** or **Enable** to control remote access, **Revoke token** to invalidate the static credential, and **Unregister** to retire the service. A retired name remains reserved.
+Select **Issue token** to create a service-specific bearer credential. Copy the public URL and authentication fields to the authorized client when displayed. For clients that accept arbitrary HTTP headers, copy the key `Authorization` and the value `Bearer <issued-token>` separately, or copy the complete header. The raw token is also available. Issuing a replacement rotates the previous credential. Use **Edit** to change the display name or upstream endpoint while preserving the URL and credential, **Disable** or **Enable** to control remote access, **Revoke token** to invalidate the static credential, and **Unregister** to retire the service. A retired name remains reserved.
 
 ### Desktop Intervention
 
@@ -37,7 +37,8 @@ Select **Issue token** to create a service-specific bearer credential. Copy it t
 
 | Field | Example |
 |---|---|
-| Service name | desktop |
+| Display name | Desktop Intervention |
+| URL slug | desktop-intervention (optional) |
 | Local MCP endpoint | http://127.0.0.1:8765/mcp/ |
 | Upstream bearer credential file | %LOCALAPPDATA%/Programs/desktop-intervention/api-token.txt |
 
@@ -50,7 +51,7 @@ The same registry is available to automation through the CLI. To configure and i
 ```bash
 mcp-gateway configure --public-url https://mcp-pc01.example.com
 mcp-gateway service install
-mcp-gateway register system http://127.0.0.1:3002/mcp
+mcp-gateway register system http://127.0.0.1:3002/mcp --display-name "System tools"
 mcp-gateway token-issue system
 mcp-gateway list
 ```

@@ -24,9 +24,11 @@ class Service:
     upstreamSecretFile: str | None
     tokenHash: str | None
     tokenExpiry: int | None
+    displayName: str
 
     def describe(self, settings):
-        return {'service_id': self.serviceID, 'name': self.name, 'public_url': settings.resourceURL(self.name),
+        return {'service_id': self.serviceID, 'name': self.name, 'display_name': self.displayName,
+                'public_url': settings.resourceURL(self.name),
                 'upstream_endpoint': self.endpoint, 'enabled': bool(self.enabled),
                 'oauth_enabled': bool(self.oauthEnabled)}
 
@@ -39,6 +41,15 @@ class Registry:
     def validateName(cls, name):
         if not cls._NAME.fullmatch(name) or name in ('health', 'oauth', 'admin'):
             raise ValueError('Invalid or reserved service name')
+
+    @classmethod
+    def validateDisplayName(cls, displayName):
+        if not isinstance(displayName, str) or not displayName.strip() or len(displayName.strip()) > 120:
+            raise ValueError('Display name must contain 1 to 120 characters')
+        if not displayName.isprintable():
+            raise ValueError('Display name must contain printable characters')
+
+        return displayName.strip()
 
     @classmethod
     def validateEndpoint(cls, endpoint):
@@ -55,11 +66,16 @@ class Registry:
     def __init__(self, directory):
         self._path = directory.registryPath
         with self._connect() as connection:
+            connection.execute('BEGIN IMMEDIATE')
             connection.execute('''CREATE TABLE IF NOT EXISTS services (
                 serviceID TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, endpoint TEXT NOT NULL,
                 enabled INTEGER NOT NULL, retired INTEGER NOT NULL, oauthEnabled INTEGER NOT NULL,
-                upstreamSecretFile TEXT, tokenHash TEXT, tokenExpiry INTEGER
+                upstreamSecretFile TEXT, tokenHash TEXT, tokenExpiry INTEGER, displayName TEXT NOT NULL
             )''')
+            columns = {row['name'] for row in connection.execute('PRAGMA table_info(services)')}
+            if 'displayName' not in columns:
+                connection.execute("ALTER TABLE services ADD COLUMN displayName TEXT NOT NULL DEFAULT ''")
+                connection.execute('UPDATE services SET displayName = name')
 
     @contextmanager
     def _connect(self):
@@ -104,34 +120,47 @@ class Registry:
         SecretFile.read(secretPath)
         return secretPath
 
-    def register(self, name, endpoint, oauthEnabled=False, upstreamSecretFile=None):
-        self.validateName(name)
-        secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
+    def _allocateName(self, connection):
+        while True:
+            name = 'mcp-' + secrets.token_hex(8)
+            if self._find(connection, name) is None:
+                return name
 
+    def register(self, name, endpoint, oauthEnabled=False, upstreamSecretFile=None, displayName=None):
+        if name:
+            self.validateName(name)
+
+        label = self.validateDisplayName(displayName if displayName is not None else name)
+        secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
+            name = name or self._allocateName(connection)
             existing = self._find(connection, name)
             if existing is not None:
                 if (not existing.retired and existing.endpoint == endpoint and
-                        existing.upstreamSecretFile == secretPath and existing.oauthEnabled == oauthEnabled):
+                        existing.upstreamSecretFile == secretPath and existing.oauthEnabled == oauthEnabled and
+                        (displayName is None or existing.displayName == label)):
                     return existing
                 raise ValueError('Service name already reserved; use update for an existing service')
 
-            connection.execute('INSERT INTO services VALUES (?, ?, ?, 1, 0, ?, ?, NULL, NULL)',
-                               (uuid.uuid4().hex, name, endpoint, oauthEnabled, secretPath))
+            connection.execute('''INSERT INTO services
+                               (serviceID, name, endpoint, enabled, retired, oauthEnabled, upstreamSecretFile,
+                                tokenHash, tokenExpiry, displayName) VALUES (?, ?, ?, 1, 0, ?, ?, NULL, NULL, ?)''',
+                               (uuid.uuid4().hex, name, endpoint, oauthEnabled, secretPath, label))
             return self._require(connection, name)
 
-    def update(self, name, endpoint, upstreamSecretFile=None):
+    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
+        label = self.validateDisplayName(displayName) if displayName is not None else None
         secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
-
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
             if secretPath is None:
                 secretPath = service.upstreamSecretFile
 
-            connection.execute('UPDATE services SET endpoint = ?, upstreamSecretFile = ? WHERE name = ?',
-                               (endpoint, secretPath, name))
+            connection.execute('''UPDATE services SET endpoint = ?, upstreamSecretFile = ?, displayName = ?
+                                  WHERE name = ?''',
+                               (endpoint, secretPath, label if label is not None else service.displayName, name))
             return self._require(connection, name)
 
     def setEnabled(self, name, enabled):

@@ -33,8 +33,9 @@ class CLI:
 
         for name, handler in (('register', cls.register), ('update', cls.update)):
             command = commands.add_parser(name)
-            command.add_argument('name')
+            command.add_argument('name', help='Stable URL slug; use an empty string for automatic allocation on register')
             command.add_argument('endpoint')
+            command.add_argument('--display-name', dest='displayName')
             command.add_argument('--upstream-secret-file', dest='upstreamSecretFile')
             if handler == cls.register:
                 command.add_argument('--oauth', action='store_true')
@@ -82,12 +83,12 @@ class CLI:
 
     @classmethod
     def register(cls, args, directory):
-        service = Management(directory).register(args.name, args.endpoint, args.oauth, args.upstreamSecretFile)
+        service = Management(directory).register(args.name, args.endpoint, args.oauth, args.upstreamSecretFile, args.displayName)
         print(json.dumps(service))
 
     @classmethod
     def update(cls, args, directory):
-        service = Management(directory).update(args.name, args.endpoint, args.upstreamSecretFile)
+        service = Management(directory).update(args.name, args.endpoint, args.upstreamSecretFile, args.displayName)
         print(json.dumps(service))
 
     @classmethod

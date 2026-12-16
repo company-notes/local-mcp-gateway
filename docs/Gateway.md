@@ -26,16 +26,17 @@ sequenceDiagram
 
 ## 2. Stable service identity
 
-Public MCP endpoints follow the pattern `https://<device-hostname>/<service-name>/mcp`. The device hostname is assigned during provisioning. The local administrator chooses the service name. Service names consist of 1–63 lowercase ASCII letters, digits, or hyphens, beginning and ending with an alphanumeric character (for example, `android` or `system-api`). System paths and names are reserved.
+Public MCP endpoints follow the pattern `https://<device-hostname>/<url-slug>/mcp`. The device hostname is assigned during provisioning. A service has a mutable Unicode display name (1–120 printable characters), an immutable URL slug, and a persistent internal service ID. The administrator may specify a slug of 1–63 lowercase ASCII letters, digits, or hyphens, beginning and ending with an alphanumeric character. Leaving the slug empty allocates a unique permanent slug. System names are reserved.
 
-Service names are unique within a device. The URL is determined by the configured public hostname and service name. The registry persists the name, identity, and route; the port is an updatable upstream connection property. Re-registering an existing service requires an authorized administrator to update the existing record. Conflicting or competing registrations are rejected explicitly. When a service is deleted, retain its identity revocation information so that existing grants cannot accidentally apply to a new service.
+Slugs are unique within a device; display names may be shared. Editing the display name or upstream endpoint preserves the public URL, service ID and existing credentials. An upgrade assigns existing services their current slug as the initial display name. Retiring a service permanently reserves its slug to prevent existing grants from applying to a replacement.
 
 Each registry record contains the following logical fields:
 
 | Field | Description |
 |---|---|
 | service_id | Persistent, unique ID assigned by the gateway for authorization and auditing |
-| name | Service name used in the public path |
+| name | Immutable URL slug used in the public path |
+| display_name | Mutable Unicode display name |
 | upstream_endpoint | Complete local HTTP MCP URL, such as http://127.0.0.1:3001/mcp |
 | enabled | Whether remote requests are accepted |
 | access_policy | Reference to authorization settings, defined in [Authentication and Security](Security.md) |
@@ -47,7 +48,7 @@ Service availability is determined by upstream connection results and remains se
 
 The local Web management interface and CLI provide the same registration operations for developers and third-party services. The gateway, management process, and CLI run under the same authorized operating-system user and access a private local data directory. SQLite transactions coordinate concurrent updates. This also lets an existing service register by invoking the CLI without importing gateway code. The management process listens on 127.0.0.1:9001 by default, independently of the gateway's public-facing port. The public HTTP router exposes only registered MCP resources and OAuth metadata.
 
-Registration returns the service ID, name, public endpoint, enabled status, and OAuth configuration as JSON. Repeating an identical registration is idempotent; changing an endpoint uses the explicit update operation. The gateway reads current registry entries for incoming requests, so successful configuration updates take effect without restarting it. Store upstream credentials in a private credential file, separate from the registry. See [Quick Start](QuickStart.md) for the management interface and automation commands.
+Registration returns the service ID, name, public endpoint, enabled status, and OAuth configuration as JSON. Repeating an identical registration with an explicit slug is idempotent; changing a display name or endpoint uses the explicit update operation. The gateway reads current registry entries for incoming requests, so successful configuration updates take effect without restarting it. Store upstream credentials in a private credential file, separate from the registry. See [Quick Start](QuickStart.md) for the management interface and automation commands.
 
 An OS-protected IPC (Inter-Process Communication) adapter may later expose the same management contract to applications that need a separate process identity. The registry remains the single source of truth.
 

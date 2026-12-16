@@ -51,15 +51,17 @@ class ManagementPage:
         self._wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, '#configurationForm button'))).click()
         self.visible('configuredView')
 
-    def register(self, name, endpoint, secretFile=None):
+    def register(self, name, endpoint, secretFile=None, displayName=None):
         self.click('addService')
-        self.fill('serviceName', name)
+        self.fill('displayName', displayName if displayName is not None else name)
+        if name:
+            self.fill('serviceName', name)
         self.fill('endpoint', endpoint)
         if secretFile:
             self.fill('upstreamSecretFile', secretFile)
 
         self.click('saveService')
-        self._wait.until(lambda browser: name in self.visible('services').text)
+        self.waitForText('services', displayName if displayName is not None else name)
 
     def serviceAction(self, name, label, confirm=False):
         card = self._wait.until(EC.visibility_of_element_located(
@@ -76,6 +78,17 @@ class ManagementPage:
         self.fill('endpoint', endpoint)
         self.click('saveService')
         self.waitForText('services', endpoint)
+
+    def renameService(self, name, displayName):
+        self.serviceAction(name, 'Edit')
+        self.fill('displayName', displayName)
+        self.click('saveService')
+        self.waitForText('services', displayName)
+
+    def issuedConnection(self):
+        return {key: self.visible(id).get_attribute('value') for key, id in
+                (('url', 'issuedURL'), ('key', 'issuedHeaderKey'), ('value', 'issuedHeaderValue'),
+                 ('header', 'issuedHeader'), ('token', 'issuedToken'))}
 
     def issueToken(self, name):
         self.serviceAction(name, 'Issue token', confirm=True)

@@ -41,16 +41,16 @@ class Management:
         settings.save(self.directory)
         Registry(self.directory)
 
-    def register(self, name, endpoint, oauth=False, upstreamSecretFile=None):
+    def register(self, name, endpoint, oauth=False, upstreamSecretFile=None, displayName=None):
         settings = self.settings
         if oauth and not settings.oauthIssuer:
             raise ValueError('Configure an OAuth issuer before enabling OAuth')
 
-        service = self.registry.register(name, endpoint, oauth, upstreamSecretFile)
+        service = self.registry.register(name, endpoint, oauth, upstreamSecretFile, displayName)
         return service.describe(settings)
 
-    def update(self, name, endpoint, upstreamSecretFile=None):
-        service = self.registry.update(name, endpoint, upstreamSecretFile)
+    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
+        service = self.registry.update(name, endpoint, upstreamSecretFile, displayName)
         return service.describe(self.settings)
 
     def list(self):
