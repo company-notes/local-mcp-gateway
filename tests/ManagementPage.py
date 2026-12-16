@@ -61,6 +61,7 @@ class ManagementPage:
             self.fill('upstreamSecretFile', secretFile)
 
         self.click('saveService')
+        self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
         self.waitForText('services', displayName if displayName is not None else name)
 
     def serviceAction(self, name, label, confirm=False):
@@ -83,6 +84,7 @@ class ManagementPage:
         self.serviceAction(name, 'Edit')
         self.fill('displayName', displayName)
         self.click('saveService')
+        self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
         self.waitForText('services', displayName)
 
     def issuedConnection(self):
