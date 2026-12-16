@@ -44,16 +44,49 @@ class ConnectorService:
     def prepare(self):
         self._binary = self._executable()
 
+    def _connectorCommand(self, tokenPath):
+        return [self._binary, 'tunnel', '--no-autoupdate', 'run', '--token-file', str(tokenPath)]
+
+    def _runnerCommand(self):
+        if getattr(sys, 'frozen', False):
+            executable = Path(sys.executable).parent / 'ConnectorRunner' / 'ConnectorRunner.exe'
+            if not executable.is_file():
+                raise ProvisioningError('The bundled background connector launcher is missing')
+
+            return [str(executable)]
+
+        executable = Path(sys.executable).with_name('pythonw.exe')
+        if not executable.is_file():
+            raise ProvisioningError('pythonw.exe is required for a windowless connector')
+
+        return [str(executable), str(Path(__file__).with_name('ConnectorRunner.py'))]
+
+    def _serviceCommand(self, tokenPath):
+        logPath = self._directory / 'Connector.log'
+        command = self._connectorCommand(tokenPath)
+        if sys.platform == 'win32':
+            return [*self._runnerCommand(), str(logPath), *command]
+
+        return [*command[:3], '--logfile', str(logPath), *command[3:]]
+
     def install(self, token):
         tokenPath = self._directory / 'Connector.token'
         Connector.writeToken(tokenPath, token)
 
-        manager = self._manager([self._binary, 'tunnel', '--no-autoupdate', 'run', '--token-file', str(tokenPath)])
-        if manager.installed:
+        command = self._serviceCommand(tokenPath)
+        commandPath = self._directory / 'ConnectorCommand.json'
+        signature = hashlib.sha256(json.dumps(command).encode()).hexdigest()
+        previous = json.loads(commandPath.read_text(encoding='utf-8')) if commandPath.is_file() else {}
+        manager = self._manager(command)
+        if manager.installed and previous.get('command_hash') == signature:
             manager.start()
             return
 
+        if manager.installed:
+            manager.uninstall()
+
         manager.install()
+        commandPath.write_text(json.dumps({'command_hash': signature}), encoding='utf-8')
 
     def resume(self):
         tokenPath = self._directory / 'Connector.token'

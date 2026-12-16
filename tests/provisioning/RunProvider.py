@@ -36,12 +36,17 @@ class NativeFixtureConnector(ConnectorService):
     def _executable(self):
         return sys.executable
 
-    def _manager(self, command):
-        if command:
-            script = Path(__file__).with_name('ConnectorProcess.py')
-            command = [sys.executable, str(script), command[-1], str(self._directory / 'ConnectorInstalled')]
+    def _connectorCommand(self, tokenPath):
+        script = Path(__file__).with_name('ConnectorProcess.py')
+        return [sys.executable, str(script), str(tokenPath), str(self._directory / 'ConnectorInstalled')]
 
-        return super()._manager(command)
+    def _runnerCommand(self):
+        binary = os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY')
+        if binary:
+            runner = Path(binary).parent / 'providers' / 'Cloudflare' / 'ConnectorRunner' / 'ConnectorRunner.exe'
+            return [str(runner)]
+
+        return super()._runnerCommand()
 
 
 if __name__ == '__main__':

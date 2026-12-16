@@ -5,6 +5,8 @@ import sys
 import time
 from pathlib import Path
 
+import psutil
+
 from tests.ManagementTestBase import ManagementBrowserTestBase
 from tests.provisioning.CloudflareFixture import CloudflareFixture
 
@@ -29,10 +31,10 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         self.environment['PYTHONPATH'] = str(root) + os.pathsep + self.environment.get('PYTHONPATH', '')
         return ['--providers-dir', str(providerDirectory)]
 
-    def waitForConnector(self, marker):
+    def waitForConnector(self, marker, content=None):
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
-            if marker.is_file():
+            if marker.is_file() and (content is None or content in marker.read_text(encoding='utf-8')):
                 return
             time.sleep(0.1)
 
@@ -74,7 +76,9 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         if installedService:
             self.assertFalse(json.loads(marker.read_text())['console_attached'],
                              'The background connector must not attach to a console window')
-            self.assertTrue((stateDirectory / 'Connector.log').is_file(), 'Connector output must be logged')
+            logPath = stateDirectory / 'Connector.log'
+            self.waitForConnector(logPath, 'Connector fixture is running')
+            self.assertTrue(logPath.is_file(), 'Connector output must be logged')
         self.assertNotIn(self.api.API_TOKEN, (stateDirectory / 'Inputs.json').read_text(), 'The provider defaults omit passwords')
 
         writes = list(self.api.writes)
@@ -91,3 +95,9 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
             self.startGateway()
 
         self.assertEqual(self.callSDKTool('system', token), 'system', 'The configured gateway proxies a real MCP SDK call')
+
+        if installedService:
+            process = psutil.Process(json.loads(marker.read_text())['pid'])
+            self.cli('providers', 'remove', '--providers-dir', str(self.providerDirectory))
+            process.wait(timeout=15)
+            self.assertFalse(process.is_running(), 'Removing the native task also stops its connector child')

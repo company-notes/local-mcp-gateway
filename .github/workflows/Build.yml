@@ -71,6 +71,7 @@ jobs:
           try {
             if (!(Test-Path (Join-Path $installDir 'providers/Cloudflare/Provider.json'))) { throw 'Provider manifest missing' }
             if (!(Test-Path (Join-Path $installDir 'providers/Cloudflare/cloudflare-tunnel-provider.exe'))) { throw 'Provider executable missing' }
+            if (!(Test-Path (Join-Path $installDir 'providers/Cloudflare/ConnectorRunner/ConnectorRunner.exe'))) { throw 'Windowless connector launcher missing' }
             & (Join-Path $installDir 'providers/Cloudflare/cloudflared.exe') --version
             if ($LASTEXITCODE -ne 0) { throw 'Bundled connector failed' }
             & $env:LOCAL_MCP_GATEWAY_TEST_BINARY --version

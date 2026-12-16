@@ -90,4 +90,10 @@ class BuildProviders:
                         str(source / 'Provider.py')], cwd=self._root, check=True)
 
         self._verifyProvider(destination)
+        if sys.platform == 'win32':
+            subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed',
+                            '--name', 'ConnectorRunner', '--distpath', str(destination), '--paths', str(self._root),
+                            '--paths', str(self._root / 'src'), str(source / 'ConnectorRunner.py')],
+                           cwd=self._root, check=True)
+
         self._connector(destination)

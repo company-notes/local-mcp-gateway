@@ -65,5 +65,6 @@
     "zh-CN": {
       "description": "在 Cloudflare 域名中创建固定 HTTPS 主机名，并启动本地连接器。"
     }
-  }
+  },
+  "log_file": "Connector.log"
 }

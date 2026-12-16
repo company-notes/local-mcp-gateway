@@ -44,8 +44,10 @@ class TunnelProvider:
         publicFields = [{**field, 'value': values.get(field['id'], '')} if field['type'] != 'password' else field
                         for field in fields]
 
+        logFile = self._manifest.get('log_file')
+        logPath = str(self._dataPath / logFile) if logFile else None
         return {'id': self.id, 'name': self._manifest['name'], 'description': self._manifest['description'],
-                'fields': publicFields, 'translations': self._manifest.get('translations', {})}
+                'fields': publicFields, 'logPath': logPath, 'translations': self._manifest.get('translations', {})}
 
     def _execute(self, operation, data):
         request = {'protocolVersion': 1, 'operation': operation, 'stateDirectory': str(self._dataPath), **data}

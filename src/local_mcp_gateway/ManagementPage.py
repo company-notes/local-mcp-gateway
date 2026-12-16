@@ -205,6 +205,10 @@ class ManagementUI {
         }
 
         container.append(this.text('p', this.localization.providerText(this.provider, 'description')));
+        if (this.provider.logPath) {
+            const log = this.text('p', this.t('connectorLog') + ': ' + this.provider.logPath, 'local');
+            container.append(log);
+        }
         for (const field of this.provider.fields) {
             const label = this.text('label', this.localization.providerText(field, 'label'));
             const input = document.createElement('input');
