@@ -21,6 +21,7 @@ from local_mcp_gateway.Logging import Logging
 
 class GatewayTestBase(unittest.TestCase):
     HOST = 'mcp-test.example.com'
+    configureOnSetup = True
 
     @classmethod
     def allocatePort(cls):
@@ -45,7 +46,8 @@ class GatewayTestBase(unittest.TestCase):
         binary = os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY')
         self._command = [binary] if binary else [sys.executable, '-m', 'local_mcp_gateway.CLI']
         self.environment = os.environ.copy()
-        self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port), *self.configurationArgs())
+        if self.configureOnSetup:
+            self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port), *self.configurationArgs())
 
     def configurationArgs(self):
         return []

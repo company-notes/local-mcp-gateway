@@ -2,3 +2,4 @@ requests>=2.32,<3
 psutil>=6,<8
 mcp==1.26.0
 cryptography>=44,<49
+selenium>=4.28,<5

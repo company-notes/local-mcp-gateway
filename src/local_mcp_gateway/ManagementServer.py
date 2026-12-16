@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import subprocess
+import time
 import webbrowser
 from urllib.error import URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -33,6 +34,7 @@ class ManagementServer:
         self._port = port
         self._logger = Logging.getLogger(__name__)
         self._shutdown = None
+        self._key = None
 
     def _loadKey(self):
         if not self._keyPath.exists():
@@ -110,10 +112,13 @@ class ManagementServer:
         return web.json_response({'proof': self._sign(nonce)})
 
     async def _state(self, request):
-        return web.json_response(self._management.describe())
+        return web.json_response(await asyncio.to_thread(self._management.describe))
 
     async def _configuration(self, request):
         data = await request.json()
+        if data.get('port', 9000) == self._port:
+            raise ValueError('The gateway port must differ from the management port')
+
         self._management.configure(data.get('publicURL', ''), data.get('port', 9000),
                                    data.get('oauthIssuer') or None, data.get('oauthIntrospectionURL') or None,
                                    data.get('oauthClientID') or None, data.get('oauthSecretFile') or None)
@@ -202,6 +207,13 @@ class ManagementServer:
         if existing:
             if stop:
                 self._request('/api/management', method='DELETE', authenticated=True)
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    if not self._isExisting():
+                        return
+                    time.sleep(0.1)
+
+                raise RuntimeError('Management server did not stop')
             elif openBrowser:
                 self._openBrowser()
 

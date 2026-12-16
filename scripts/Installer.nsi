@@ -20,7 +20,6 @@ Section "Install"
     ExecWait '"$INSTDIR\mcp-gateway.exe" manage --stop' $0
     IfErrors failed
     StrCmp $0 0 0 failed
-    Sleep 750
     ExecWait '"$INSTDIR\mcp-gateway.exe" service uninstall' $0
     IfErrors failed
     StrCmp $0 0 0 failed

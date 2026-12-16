@@ -33,7 +33,7 @@ class Management:
                             oauthClientID=oauthClientID, oauthSecretFile=secretPath)
 
         settings.save(self.directory)
-        self.registry
+        Registry(self.directory)
 
     def register(self, name, endpoint, oauth=False, upstreamSecretFile=None):
         settings = self.settings
@@ -52,21 +52,28 @@ class Management:
         return [service.describe(settings) for service in self.registry.list()]
 
     def installService(self):
-        self.settings
+        settings = self.settings
+        if self._isListening(settings.port):
+            raise ValueError('Stop the running gateway before installing its background service')
+
         ServiceManager.create(self.directory).install()
 
     def uninstallService(self):
         ServiceManager.create(self.directory).uninstall()
+
+    def _isListening(self, port):
+        with socket.socket() as listener:
+            listener.settimeout(0.25)
+            return listener.connect_ex(('127.0.0.1', port)) == 0
 
     def describe(self):
         if not self.configured:
             return {'configured': False, 'services': [], 'listening': False}
 
         settings = self.settings
-        with socket.socket() as listener:
-            listener.settimeout(0.25)
-            listening = listener.connect_ex(('127.0.0.1', settings.port)) == 0
+        listening = self._isListening(settings.port)
+        installed = ServiceManager.create(self.directory).installed
 
         return {'configured': True, 'publicURL': settings.publicURL, 'port': settings.port,
-                'oauthConfigured': bool(settings.oauthIssuer), 'listening': listening,
+                'oauthConfigured': bool(settings.oauthIssuer), 'listening': listening, 'installed': installed,
                 'services': self.list()}

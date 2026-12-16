@@ -30,7 +30,15 @@ class ServiceManager(ABC):
         self._command += ['--data-dir', str(directory.path), 'start']
 
     def _run(self, *args, **kwargs):
+        if sys.platform == 'win32':
+            kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
+
         return subprocess.run(args, check=True, text=True, **kwargs)
+
+    @property
+    @abstractmethod
+    def installed(self):
+        raise NotImplementedError
 
     @abstractmethod
     def install(self):
@@ -51,6 +59,10 @@ class LinuxServiceManager(ServiceManager):
     def __init__(self, directory):
         super().__init__(directory)
         self._path = Path.home() / '.config' / 'systemd' / 'user' / self._UNIT
+
+    @property
+    def installed(self):
+        return self._path.is_file()
 
     def install(self):
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,6 +87,10 @@ class MacServiceManager(ServiceManager):
         super().__init__(directory)
         self._path = Path.home() / 'Library' / 'LaunchAgents' / f'{self._LABEL}.plist'
         self._domain = f'gui/{os.getuid()}'
+
+    @property
+    def installed(self):
+        return self._path.is_file()
 
     def install(self):
         if self._path.exists():
@@ -103,6 +119,12 @@ class WindowsServiceManager(ServiceManager):
         super().__init__(directory)
         self._sid = self._userSID()
         self._taskName = self._TASK_PREFIX + self._sid
+
+    @property
+    def installed(self):
+        script = f"(Get-ScheduledTask | Where-Object {{ $_.TaskName -eq '{self._taskName}' -and $_.TaskPath -eq '\\\\' }}).Count"
+        result = self._run('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script, capture_output=True)
+        return result.stdout.strip() != '0'
 
     def _buildTask(self):
         sid = self._sid

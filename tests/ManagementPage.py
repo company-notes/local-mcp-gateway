@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+
+class ManagementPage:
+    def __init__(self, browser):
+        self._browser = browser
+        self._wait = WebDriverWait(browser, 15)
+
+    def open(self, url, key):
+        self._browser.get(f'{url}/#{key}')
+        self.visible('dashboard')
+
+    def visible(self, id):
+        return self._wait.until(EC.visibility_of_element_located((By.ID, id)))
+
+    def click(self, id):
+        self._wait.until(EC.element_to_be_clickable((By.ID, id))).click()
+
+    def fill(self, id, value):
+        element = self.visible(id)
+        element.clear()
+        element.send_keys(str(value))
+
+    def configure(self, publicURL, port):
+        self.fill('publicURL', publicURL)
+        self.fill('gatewayPort', port)
+        self._wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, '#configurationForm button'))).click()
+        self.visible('configuredView')
+
+    def register(self, name, endpoint, secretFile=None):
+        self.click('addService')
+        self.fill('serviceName', name)
+        self.fill('endpoint', endpoint)
+        if secretFile:
+            self.fill('upstreamSecretFile', secretFile)
+
+        self.click('saveService')
+        self._wait.until(lambda browser: name in self.visible('services').text)
+
+    def serviceAction(self, name, label, confirm=False):
+        card = self._wait.until(EC.visibility_of_element_located(
+            (By.XPATH, f"//article[.//span[@class='serviceName' and text()='{name}']]")))
+        card.find_element(By.XPATH, f".//button[text()='{label}']").click()
+        if confirm:
+            self._wait.until(EC.alert_is_present()).accept()
+
+    def issueToken(self, name):
+        self.serviceAction(name, 'Issue token', confirm=True)
+        return self.visible('issuedToken').get_attribute('value')
+
+    def waitForText(self, id, content):
+        self._wait.until(lambda browser: content in self.visible(id).text)
+
+    def refresh(self):
+        self.click('refresh')

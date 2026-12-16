@@ -46,7 +46,7 @@ class ManagementPage:
 <label>Client secret file<input id="oauthSecretFile"></label></details>
 <button>Save configuration</button></form></section>
 <div id="configuredView" hidden>
-<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p></div>
+<section class="runtime"><div><h2>Background gateway</h2><p id="publicAddress"></p><p id="gatewayStatus"></p><p>To restart an offline installed service, remove it and install it again.</p></div>
 <div class="actions"><button id="installService">Install &amp; start service</button>
 <button id="uninstallService" class="secondary">Remove service</button></div></section>
 <section><div class="sectionTitle"><div><h2>Registered MCP servers <span id="serviceCount"></span></h2><p>Each server has an independent URL and access credential.</p></div>
@@ -147,8 +147,11 @@ class ManagementUI {
         }
 
         this.element('publicAddress').textContent = this.state.publicURL + ' · local port ' + this.state.port;
-        this.element('gatewayStatus').textContent = this.state.listening ? 'Local gateway port is listening' : 'Local gateway port is offline';
-        this.element('installService').disabled = this.state.listening;
+        const installed = this.state.installed ? 'Background service installed' : 'Background service not installed';
+        const listening = this.state.listening ? 'Local gateway port is listening' : 'Local gateway port is offline';
+        this.element('gatewayStatus').textContent = installed + ' · ' + listening;
+        this.element('uninstallService').disabled = !this.state.installed;
+        this.element('installService').disabled = this.state.listening || this.state.installed;
         this.element('serviceCount').textContent = '(' + this.state.services.length + ')';
         this.element('oauthEnabled').disabled = !this.state.oauthConfigured;
         this.renderServices();
@@ -265,8 +268,8 @@ class ManagementUI {
         try {
             await this.change('background-service', method);
         } finally {
-            this.element('uninstallService').disabled = false;
-            this.element('installService').disabled = Boolean(this.state && this.state.listening);
+            this.element('uninstallService').disabled = !this.state.installed;
+            this.element('installService').disabled = this.state.listening || this.state.installed;
         }
     }
 
