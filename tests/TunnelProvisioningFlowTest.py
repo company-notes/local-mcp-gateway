@@ -46,6 +46,11 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         if installedService:
             self.addCleanup(self.cli, 'service', 'uninstall')
 
+        occupiedPort = int(endpoint.split(':')[-1].split('/')[0])
+        self.page.provision(self.api.ZONE, self.api.API_TOKEN, 'browser-device', occupiedPort, False, success=False)
+        self.assertFalse((self.dataDir / 'config.json').exists(), 'An occupied data port leaves gateway setup unchanged')
+        self.assertEqual(len(self.api.tunnels), 0, 'An occupied port is rejected before cloud provisioning')
+
         self.page.provision(self.api.ZONE, 'invalid-test-token', 'browser-device', self.port, False, success=False)
         self.assertFalse((self.dataDir / 'config.json').exists(), 'A rejected credential leaves gateway setup unchanged')
         self.assertEqual(len(self.api.tunnels), 0, 'An unauthorized request creates no cloud resources')

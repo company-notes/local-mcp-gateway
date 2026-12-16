@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+import json
 import platform
 import shutil
 import subprocess
@@ -61,6 +62,17 @@ class BuildProviders:
         binary.chmod(0o755)
         subprocess.run([str(binary), '--version'], check=True)
 
+    def _verifyProvider(self, destination):
+        executable = destination / ('cloudflare-tunnel-provider.exe' if sys.platform == 'win32' else 'cloudflare-tunnel-provider')
+        with tempfile.TemporaryDirectory() as temporary:
+            request = {'protocolVersion': 1, 'operation': 'provision', 'stateDirectory': temporary,
+                       'fields': {'zone': 'invalid'}, 'gatewayPort': 9000, 'expectedPublicURL': None}
+            result = subprocess.run([str(executable)], input=json.dumps(request), encoding='utf-8',
+                                    capture_output=True, timeout=30)
+
+        if result.returncode != 1 or 'active Cloudflare zone' not in json.loads(result.stdout).get('error', ''):
+            raise RuntimeError('The packaged provider did not return its expected validation response')
+
     def run(self, payload):
         source = self._root / 'providers' / 'Cloudflare'
         destination = payload / 'providers' / 'Cloudflare'
@@ -74,4 +86,5 @@ class BuildProviders:
                         '--paths', str(self._root), '--paths', str(self._root / 'src'),
                         str(source / 'Provider.py')], cwd=self._root, check=True)
 
+        self._verifyProvider(destination)
         self._connector(destination)

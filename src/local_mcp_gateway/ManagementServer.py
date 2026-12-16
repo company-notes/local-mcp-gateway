@@ -153,6 +153,8 @@ class ManagementServer:
                 expected = settings.publicURL
             else:
                 self._management.createSettings('https://validation.invalid', port, **self._oauthOptions(data))
+                if await asyncio.to_thread(self._management.isPortListening, port):
+                    raise ValueError('The gateway data port is occupied; select an unused port before publishing it')
 
             result = await asyncio.to_thread(self._providers.provision, request.match_info['providerID'],
                                              data.get('fields', {}), port, expected)

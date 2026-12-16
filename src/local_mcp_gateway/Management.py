@@ -58,7 +58,7 @@ class Management:
 
     def installService(self):
         settings = self.settings
-        if self._isListening(settings.port):
+        if self.isPortListening(settings.port):
             raise ValueError('Stop the running gateway before installing its background service')
 
         ServiceManager.create(self.directory).install()
@@ -66,7 +66,7 @@ class Management:
     def uninstallService(self):
         ServiceManager.create(self.directory).uninstall()
 
-    def _isListening(self, port):
+    def isPortListening(self, port):
         with socket.socket() as listener:
             listener.settimeout(0.25)
             return listener.connect_ex(('127.0.0.1', port)) == 0
@@ -76,7 +76,7 @@ class Management:
             return {'configured': False, 'services': [], 'listening': False}
 
         settings = self.settings
-        listening = self._isListening(settings.port)
+        listening = self.isPortListening(settings.port)
         installed = ServiceManager.create(self.directory).installed
 
         return {'configured': True, 'publicURL': settings.publicURL, 'port': settings.port,

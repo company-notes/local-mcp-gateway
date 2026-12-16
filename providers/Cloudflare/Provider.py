@@ -7,10 +7,17 @@ import re
 import shutil
 import subprocess
 import sys
+from enum import IntEnum
 from pathlib import Path
 
 from local_mcp_gateway.ServiceManager import ServiceManager
 from scripts.ProvisionCloudflareTunnel import CloudflareAPI, Connector, DeviceProfile, ProvisioningError, TunnelProvisioner
+
+
+class ProviderOperation(IntEnum):
+    PROVISION = 1
+    RESUME = 2
+    REMOVE = 3
 
 
 class ConnectorService:
@@ -96,13 +103,13 @@ class CloudflareProvider:
             raise ProvisioningError('Unsupported provider protocol version')
 
         directory = Path(request['stateDirectory']).resolve()
-        operation = request['operation']
-        if operation == 'provision':
+        operation = ProviderOperation[request['operation'].upper()]
+        if operation == ProviderOperation.PROVISION:
             return self.provision(request, directory)
-        if operation == 'resume':
+        if operation == ProviderOperation.RESUME:
             self._connectorClass(directory).resume()
             return {}
-        if operation == 'remove':
+        if operation == ProviderOperation.REMOVE:
             self._connectorClass(directory).remove()
             return {}
 
