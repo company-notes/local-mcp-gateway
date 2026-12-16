@@ -17,6 +17,7 @@ class ConnectorRunner:
 
     def run(self):
         self._logger.info('Starting background connector')
+
         with WindowsJob() as job:
             with subprocess.Popen(self._command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
@@ -39,6 +40,7 @@ class ConnectorRunner:
                         process.wait()
 
         self._logger.info('Connector exited with code %s', returnCode)
+
         return returnCode
 
     @classmethod

@@ -22,6 +22,7 @@ class ManagementLanguageTest(LanguageTestBase):
         self.page.open(self.managementURL, self.key)
         self.assertEqual(self.page.language, 'zh-TW', 'Traditional Chinese browser chooses Traditional Chinese')
         self.page.waitForText('tunnelSetup', '網域 / Cloudflare 區域')
+
         self.page.configure(self.publicURL, self.port)
         self.page.register('desktop', endpoint)
         self.page.waitForText('services', '已啟用')
@@ -29,6 +30,7 @@ class ManagementLanguageTest(LanguageTestBase):
         self.page.selectLanguage('zh-CN')
         self.page.waitForText('services', '已启用')
         self.page.waitForText('tunnelSetup', '域名 / Cloudflare 区域')
+
         self.page.reload()
         self.assertEqual(self.page.language, 'zh-CN', 'Manual language preference survives reload')
         self.page.waitForText('services', self.publicURL + '/desktop/mcp')

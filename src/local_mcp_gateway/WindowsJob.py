@@ -30,6 +30,7 @@ class WindowsJob:
 
     def __init__(self):
         self._kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+
         signatures = (
             ('CreateJobObjectW', [ctypes.c_void_p, wintypes.LPCWSTR], wintypes.HANDLE),
             ('SetInformationJobObject', [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD], wintypes.BOOL),
@@ -37,6 +38,7 @@ class WindowsJob:
             ('AssignProcessToJobObject', [wintypes.HANDLE, wintypes.HANDLE], wintypes.BOOL),
             ('CloseHandle', [wintypes.HANDLE], wintypes.BOOL),
         )
+
         for name, args, result in signatures:
             function = getattr(self._kernel, name)
             function.argtypes = args

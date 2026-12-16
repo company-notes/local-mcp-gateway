@@ -297,6 +297,7 @@ class ManagementTranslations:
         this.language = language;
         document.documentElement.lang = language;
         document.getElementById('languageSelect').value = language;
+
         for (const element of document.querySelectorAll('[data-i18n]')) {
             element.textContent = this.translate(element.dataset.i18n);
         }

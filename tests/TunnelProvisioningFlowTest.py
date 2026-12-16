@@ -73,12 +73,14 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
         marker = stateDirectory / 'ConnectorInstalled'
         self.waitForConnector(marker)
+
         if installedService:
             self.assertFalse(json.loads(marker.read_text())['console_attached'],
                              'The background connector must not attach to a console window')
             logPath = stateDirectory / 'Connector.log'
             self.waitForConnector(logPath, 'Connector fixture is running')
             self.assertTrue(logPath.is_file(), 'Connector output must be logged')
+
         self.assertNotIn(self.api.API_TOKEN, (stateDirectory / 'Inputs.json').read_text(), 'The provider defaults omit passwords')
 
         writes = list(self.api.writes)

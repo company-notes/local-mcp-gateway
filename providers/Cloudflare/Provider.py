@@ -74,10 +74,12 @@ class ConnectorService:
         Connector.writeToken(tokenPath, token)
 
         command = self._serviceCommand(tokenPath)
+
         commandPath = self._directory / 'ConnectorCommand.json'
         signature = hashlib.sha256(json.dumps(command).encode()).hexdigest()
         previous = json.loads(commandPath.read_text(encoding='utf-8')) if commandPath.is_file() else {}
         manager = self._manager(command)
+
         if manager.installed and previous.get('command_hash') == signature:
             manager.start()
             return
