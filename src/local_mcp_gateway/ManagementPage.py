@@ -99,6 +99,7 @@ class ManagementUI {
     constructor() {
         this.key = sessionStorage.getItem('managementKey') || '';
         this.editing = null;
+        this.issuedService = null;
         this.state = null;
         this.providers = [];
         this.localization = new ManagementLocalization();
@@ -330,11 +331,13 @@ class ManagementUI {
                            this.action(this.t('revokeToken'), async () => {
                                if (confirm(this.t('confirmRevoke', {name: service.display_name}))) {
                                    await this.change(path + '/token', 'DELETE');
+                                   this.clearTokenFor(service.name);
                                }
                            }),
                            this.action(this.t('unregister'), async () => {
                                if (confirm(this.t('confirmUnregister', {name: service.display_name}))) {
                                    await this.change(path, 'DELETE');
+                                   this.clearTokenFor(service.name);
                                }
                            }, 'danger'));
             card.append(head, url, local, buttons);
@@ -374,6 +377,7 @@ class ManagementUI {
 
         const result = await this.request('services/' + encodeURIComponent(service.name) + '/token', 'POST', {days: 90});
         this.clearIssuedToken();
+        this.issuedService = service.name;
         this.element('issuedURL').value = service.public_url;
         this.element('issuedHeaderKey').value = 'Authorization';
         this.element('issuedHeaderValue').value = 'Bearer ' + result.token;
@@ -383,7 +387,14 @@ class ManagementUI {
         this.element('tokenPanel').scrollIntoView({block: 'nearest'});
     }
 
+    clearTokenFor(name) {
+        if (this.issuedService === name) {
+            this.clearIssuedToken();
+        }
+    }
+
     clearIssuedToken() {
+        this.issuedService = null;
         for (const id of ['issuedURL', 'issuedHeaderKey', 'issuedHeaderValue', 'issuedHeader', 'issuedToken']) {
             this.element(id).value = '';
         }

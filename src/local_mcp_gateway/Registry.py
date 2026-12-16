@@ -40,7 +40,7 @@ class Registry:
     @classmethod
     def validateName(cls, name):
         if not cls._NAME.fullmatch(name) or name in ('health', 'oauth', 'admin'):
-            raise ValueError('Invalid or reserved service name')
+            raise ValueError('Invalid or reserved URL slug')
 
     @classmethod
     def validateDisplayName(cls, displayName):
@@ -127,6 +127,8 @@ class Registry:
                 return name
 
     def register(self, name, endpoint, oauthEnabled=False, upstreamSecretFile=None, displayName=None):
+        if not isinstance(name, str):
+            raise ValueError('URL slug must be a string')
         if name:
             self.validateName(name)
 
