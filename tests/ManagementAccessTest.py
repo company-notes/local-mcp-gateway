@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import os
+
 import requests
 
 from tests.ManagementTestBase import ManagementTestBase
@@ -21,6 +23,12 @@ class ManagementAccessTest(ManagementTestBase):
         with requests.get(stateURL, headers=headers, timeout=5) as response:
             self.assertEqual(response.status_code, 200, 'The local management credential is accepted')
             self.assertFalse(response.json()['configured'], 'A fresh installation is configurable')
+
+        if os.environ.get('LOCAL_MCP_GATEWAY_TEST_BINARY'):
+            with requests.get(self.managementURL + '/api/tunnel-providers', headers=headers, timeout=5) as response:
+                self.assertEqual(response.status_code, 200, 'Installed management discovers provider manifests')
+                self.assertIn('cloudflare', [provider['id'] for provider in response.json()],
+                              'The packaged Cloudflare provider is discoverable')
 
         self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port))
         self.startGateway()

@@ -43,6 +43,7 @@ class ServiceManager(ABC):
         if sys.platform == 'win32':
             kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
 
+        kwargs.setdefault('capture_output', True)
         return subprocess.run(args, check=True, text=True, **kwargs)
 
     @property

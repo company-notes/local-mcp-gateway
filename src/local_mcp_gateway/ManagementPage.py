@@ -232,6 +232,7 @@ class ManagementUI {
         const options = this.gatewayOptions();
         const button = this.element('provisionTunnel');
         button.disabled = true;
+        this.notify('Creating or reconciling tunnel…');
         this.element('tunnelResult').textContent = 'Creating or reconciling tunnel…';
         try {
             const result = await this.request('tunnel-providers/' + encodeURIComponent(this.provider.id) + '/deployment',

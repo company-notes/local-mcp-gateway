@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from tests.ManagementTestBase import ManagementBrowserTestBase
@@ -22,9 +23,20 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         manifest.update({'executable': sys.executable, 'arguments': ['-m', 'tests.provisioning.RunProvider']})
         (plugin / 'Provider.json').write_text(json.dumps(manifest), encoding='utf-8')
 
+        self.providerDirectory = providerDirectory
+        self.addCleanup(self.cli, 'providers', 'remove', '--providers-dir', str(providerDirectory))
         self.environment['TEST_CLOUDFLARE_API_URL'] = self.api.url
         self.environment['PYTHONPATH'] = str(root) + os.pathsep + self.environment.get('PYTHONPATH', '')
         return ['--providers-dir', str(providerDirectory)]
+
+    def waitForConnector(self, marker):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if marker.is_file():
+                return
+            time.sleep(0.1)
+
+        self.fail('The connector must be installed and started')
 
     def testProvisionAndUseRegisteredMCP(self):
         """A fresh installation publishes a stable endpoint from the browser and uses an MCP."""
@@ -33,6 +45,10 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         installedService = sys.platform == 'win32' and os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
         if installedService:
             self.addCleanup(self.cli, 'service', 'uninstall')
+
+        self.page.provision(self.api.ZONE, 'invalid-test-token', 'browser-device', self.port, False, success=False)
+        self.assertFalse((self.dataDir / 'config.json').exists(), 'A rejected credential leaves gateway setup unchanged')
+        self.assertEqual(len(self.api.tunnels), 0, 'An unauthorized request creates no cloud resources')
 
         self.page.provision(self.api.ZONE, self.api.API_TOKEN, 'browser-device', self.port, installedService)
         self.page.waitForText('publicAddress', self.publicURL)
@@ -45,7 +61,8 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         self.assertEqual(len(self.api.records), 1, 'The stable public hostname is provisioned')
         self.assertNotIn(self.api.API_TOKEN, json.dumps(configuration), 'The management token is not persisted')
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
-        self.assertTrue((stateDirectory / 'ConnectorInstalled').is_file(), 'The provider configures its connector')
+        self.waitForConnector(stateDirectory / 'ConnectorInstalled')
+        self.assertNotIn(self.api.API_TOKEN, (stateDirectory / 'Inputs.json').read_text(), 'The provider defaults omit passwords')
 
         writes = list(self.api.writes)
         self.page.provision(self.api.ZONE, self.api.API_TOKEN, 'browser-device', self.port, False)

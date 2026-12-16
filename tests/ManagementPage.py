@@ -24,7 +24,7 @@ class ManagementPage:
         element.clear()
         element.send_keys(str(value))
 
-    def provision(self, zone, token, deviceID, port, startGateway):
+    def provision(self, zone, token, deviceID, port, startGateway, success=True):
         self.fill('provider-zone', zone)
         self.fill('provider-apiToken', token)
         self.fill('provider-deviceID', deviceID)
@@ -36,8 +36,13 @@ class ManagementPage:
             checkbox.click()
 
         self.click('provisionTunnel')
-        self.waitForText('notice', 'Tunnel and gateway configuration saved.')
-        self.visible('configuredView')
+        if success:
+            self.waitForText('notice', 'Tunnel and gateway configuration saved.')
+            self.visible('configuredView')
+        else:
+            self._wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, '#notice.error')))
+
+        self._wait.until(EC.element_to_be_clickable((By.ID, 'provisionTunnel')))
 
     def configure(self, publicURL, port):
         self.fill('publicURL', publicURL)

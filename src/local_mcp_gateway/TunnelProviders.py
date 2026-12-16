@@ -38,11 +38,12 @@ class TunnelProvider:
     def description(self):
         fields = self._manifest['fields']
         inputsPath = self._dataPath / 'Inputs.json'
-        values = json.loads(inputsPath.read_text(encoding='utf-8')) if inputsPath.is_file() else {}
-        publicFields = [{**field, 'value': values.get(field['id'], '')} for field in fields if field['type'] != 'password']
-        byID = {field['id']: field for field in publicFields}
+        records = json.loads(inputsPath.read_text(encoding='utf-8')) if inputsPath.is_file() else []
+        values = {record['field_id']: record['value'] for record in records}
+        publicFields = [{**field, 'value': values.get(field['id'], '')} if field['type'] != 'password' else field
+                        for field in fields]
         return {'id': self.id, 'name': self._manifest['name'], 'description': self._manifest['description'],
-                'fields': [byID.get(field['id'], field) for field in fields]}
+                'fields': publicFields}
 
     def _execute(self, operation, data):
         request = {'protocolVersion': 1, 'operation': operation, 'stateDirectory': str(self._dataPath), **data}
@@ -60,7 +61,9 @@ class TunnelProvider:
             raise ValueError('Invalid tunnel provider response')
         if result.returncode or response.get('error'):
             # Provider diagnostics may contain credentials. Only display the contract's redacted message.
-            message = response.get('error', 'Tunnel provider failed')
+            message = response.get('error') or 'Tunnel provider failed'
+            if not isinstance(message, str):
+                raise ValueError('Tunnel provider failed')
             secrets = [data.get('fields', {}).get(field['id']) for field in self._manifest['fields']
                        if field['type'] == 'password']
             for secret in secrets:
@@ -81,13 +84,16 @@ class TunnelProvider:
 
         result = self._execute('provision', {'fields': fields, 'gatewayPort': port,
                                               'expectedPublicURL': expectedPublicURL})
+        if not isinstance(result.get('publicURL'), str) or type(result.get('gatewayPort')) is not int:
+            raise ValueError('Invalid tunnel provider endpoint')
+
         settings = Settings(result['publicURL'], port=result['gatewayPort'])
         if settings.port != port or (expectedPublicURL and settings.publicURL != expectedPublicURL):
             raise ValueError('Provider returned an unexpected gateway endpoint')
 
         # Provider input defaults are non-secret and separate from gateway settings.
-        values = {field['id']: fields[field['id']] for field in self._manifest['fields']
-                  if field['type'] != 'password' and field['id'] in fields}
+        values = [{'field_id': field['id'], 'value': fields[field['id']]} for field in self._manifest['fields']
+                  if field['type'] != 'password' and field['id'] in fields]
         self._dataPath.mkdir(parents=True, exist_ok=True, mode=0o700)
         (self._dataPath / 'Inputs.json').write_text(json.dumps(values, indent=2), encoding='utf-8')
         return {'publicURL': settings.publicURL, 'gatewayPort': settings.port}

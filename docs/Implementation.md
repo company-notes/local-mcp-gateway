@@ -52,6 +52,8 @@ python -m unittest discover -s tests -p "*Test.py" -v
 
 Production and test code use CamelCase module names, camelCase identifiers, consistent acronym casing, encapsulated responsibilities, DRY shared helpers, fail-fast error handling, and English comments. Use integer enum members for internal states and snake_case for persisted JSON keys. Keep logical code phases visually separated with a single blank line. For each reproduced defect, add a regression scenario, confirm the failure, fix the cause, and rerun the same test and surrounding suite. Test the installed executable as well as the source runtime. Keep test credentials isolated from production.
 
+The browser tunnel provisioning scenario uses the same management API, installed provider process protocol, Cloudflare provisioning logic and persistent configuration. The Cloudflare API and network connector are isolated external-system fixtures in CI; native Windows service management starts a harmless connector fixture process. A real Cloudflare account and active zone are required for live connectivity acceptance. See [Cloudflare Provisioning](CloudflareProvisioning.md).
+
 ## 4. Delivery requirements
 
 - Automated unit tests cover the registry, routing, token validation, and policies.
