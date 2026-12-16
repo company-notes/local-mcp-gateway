@@ -3,27 +3,10 @@ import json
 import os
 import sys
 
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-
-from tests.ManagementPage import ManagementPage
-from tests.ManagementTestBase import ManagementTestBase
+from tests.ManagementTestBase import ManagementBrowserTestBase
 
 
-class ManagementFlowTest(ManagementTestBase):
-    def setUp(self):
-        if os.environ.get('LOCAL_MCP_GATEWAY_TEST_BROWSER') != '1':
-            self.skipTest('Enable the real browser scenario on a machine with Chrome installed')
-
-        super().setUp()
-        options = Options()
-        options.add_argument('--headless=new')
-        options.add_argument('--no-sandbox')
-        options.add_argument('--window-size=1440,1000')
-        browser = webdriver.Chrome(options=options)
-        self.addCleanup(browser.quit)
-        self.page = ManagementPage(browser)
-
+class ManagementFlowTest(ManagementBrowserTestBase):
     def testConfigureRegisterAuthorizeAndRemove(self):
         """An installed user manages MCPs in a real browser without using CLI commands."""
         endpoint = self.startMCP('desktop', upstreamToken='local-desktop-secret')

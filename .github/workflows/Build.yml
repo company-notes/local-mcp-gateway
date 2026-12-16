@@ -69,6 +69,10 @@ jobs:
           $env:LOCAL_MCP_GATEWAY_TEST_SERVICE = '1'
           $env:LOCAL_MCP_GATEWAY_TEST_BROWSER = '1'
           try {
+            if (!(Test-Path (Join-Path $installDir 'providers/Cloudflare/Provider.json'))) { throw 'Provider manifest missing' }
+            if (!(Test-Path (Join-Path $installDir 'providers/Cloudflare/cloudflare-tunnel-provider.exe'))) { throw 'Provider executable missing' }
+            & (Join-Path $installDir 'providers/Cloudflare/cloudflared.exe') --version
+            if ($LASTEXITCODE -ne 0) { throw 'Bundled connector failed' }
             & $env:LOCAL_MCP_GATEWAY_TEST_BINARY --version
             if ($LASTEXITCODE -ne 0) { throw 'Installed executable failed' }
             python -m unittest discover -s tests -p "*Test.py" -v
@@ -96,6 +100,7 @@ jobs:
             if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed: $($uninstall.ExitCode)" }
             if (Test-Path (Join-Path $installDir 'mcp-gateway.exe')) { throw 'Installed executable remains' }
             if (Test-Path (Join-Path $installDir 'mcp-gateway-background.exe')) { throw 'Background executable remains' }
+            if (Test-Path (Join-Path $installDir 'providers/Cloudflare/cloudflared.exe')) { throw 'Bundled connector remains' }
             if (Test-Path (Join-Path ([Environment]::GetFolderPath('Startup')) 'Local MCP Gateway.lnk')) { throw 'Management startup shortcut remains' }
           }
       - uses: actions/upload-artifact@v4
@@ -104,4 +109,5 @@ jobs:
           path: |
             dist/mcp-gateway
             dist/mcp-gateway-setup.exe
+            dist/providers/**
           if-no-files-found: error

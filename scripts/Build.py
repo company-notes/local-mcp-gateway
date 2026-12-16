@@ -5,6 +5,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+from BuildProviders import BuildProviders
+
 
 class Build:
     @classmethod
@@ -39,6 +41,7 @@ class Build:
         payload = self._dist / 'mcp-gateway'
         self._verifyVersion(payload / 'mcp-gateway.exe')
         shutil.copy2(self._root / 'LICENSE', payload / 'LICENSE')
+        BuildProviders(self._root).run(payload)
 
         self._run(self._findNSIS(), f'/DAPP_VERSION={self._version}', f'/DPAYLOAD={payload}',
                   f'/DOUTPUT_DIR={self._dist}', str(self._root / 'scripts' / 'Installer.nsi'))
@@ -49,6 +52,7 @@ class Build:
         self._run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile',
                   '--name', 'mcp-gateway', '--copy-metadata', 'local-mcp-gateway', 'scripts/Launcher.py')
         self._verifyVersion(self._dist / 'mcp-gateway')
+        BuildProviders(self._root).run(self._dist)
 
     def run(self):
         if sys.platform == 'win32':

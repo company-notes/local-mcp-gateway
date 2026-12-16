@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+import json
+import os
+import sys
+from pathlib import Path
+
+from tests.ManagementTestBase import ManagementBrowserTestBase
+from tests.provisioning.CloudflareFixture import CloudflareFixture
+
+
+class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
+    HOST = 'mcp-browser-device.example.com'
+
+    def managementOptions(self):
+        self.api = CloudflareFixture()
+        self.addCleanup(self.api.close)
+        root = Path(__file__).resolve().parents[1]
+        providerDirectory = self.directory / 'plugins'
+        plugin = providerDirectory / 'Cloudflare'
+        plugin.mkdir(parents=True)
+        manifest = json.loads((root / 'providers' / 'Cloudflare' / 'Provider.json').read_text())
+        manifest.update({'executable': sys.executable, 'arguments': ['-m', 'tests.provisioning.RunProvider']})
+        (plugin / 'Provider.json').write_text(json.dumps(manifest), encoding='utf-8')
+
+        self.environment['TEST_CLOUDFLARE_API_URL'] = self.api.url
+        self.environment['PYTHONPATH'] = str(root) + os.pathsep + self.environment.get('PYTHONPATH', '')
+        return ['--providers-dir', str(providerDirectory)]
+
+    def testProvisionAndUseRegisteredMCP(self):
+        """A fresh installation publishes a stable endpoint from the browser and uses an MCP."""
+        endpoint = self.startSDKMCP('system')
+        self.page.open(self.managementURL, self.key)
+        installedService = sys.platform == 'win32' and os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
+        if installedService:
+            self.addCleanup(self.cli, 'service', 'uninstall')
+
+        self.page.provision(self.api.ZONE, self.api.API_TOKEN, 'browser-device', self.port, installedService)
+        self.page.waitForText('publicAddress', self.publicURL)
+        self.page.waitForText('tunnelResult', self.publicURL)
+
+        configuration = json.loads((self.dataDir / 'config.json').read_text())
+        self.assertEqual(configuration['public_url'], self.publicURL, 'The returned origin is saved automatically')
+        self.assertEqual(configuration['port'], self.port, 'Tunnel and gateway share the selected data port')
+        self.assertEqual(len(self.api.tunnels), 1, 'One named tunnel belongs to this device')
+        self.assertEqual(len(self.api.records), 1, 'The stable public hostname is provisioned')
+        self.assertNotIn(self.api.API_TOKEN, json.dumps(configuration), 'The management token is not persisted')
+        stateDirectory = self.dataDir / 'providers' / 'cloudflare'
+        self.assertTrue((stateDirectory / 'ConnectorInstalled').is_file(), 'The provider configures its connector')
+
+        self.page.register('system', endpoint)
+        token = self.page.issueToken('system')
+        if installedService:
+            self._waitHTTP(self.baseURL + '/unknown/mcp', None, self.dataDir / 'gateway.log', {'Host': self.HOST})
+        else:
+            self.startGateway()
+
+        self.assertEqual(self.callSDKTool('system', token), 'system', 'The configured gateway proxies a real MCP SDK call')

@@ -27,6 +27,13 @@ Section "Install"
     ExecWait '"$INSTDIR\mcp-gateway-background.exe" service uninstall' $0
     IfErrors failed
     StrCmp $0 0 0 failed
+    IfFileExists "$INSTDIR\providers\Cloudflare\Provider.json" 0 removeRuntime
+    ClearErrors
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" providers remove' $0
+    IfErrors failed
+    StrCmp $0 0 0 failed
+    RMDir /r "$INSTDIR\providers\Cloudflare"
+    removeRuntime:
     RMDir /r "$INSTDIR\_internal"
 
     fresh:
@@ -62,6 +69,14 @@ Section "Uninstall"
     ExecWait '"$INSTDIR\mcp-gateway-background.exe" service uninstall' $0
     IfErrors failed
     StrCmp $0 0 0 failed
+    IfFileExists "$INSTDIR\providers\Cloudflare\Provider.json" 0 removeShortcuts
+    ClearErrors
+    ExecWait '"$INSTDIR\mcp-gateway-background.exe" providers remove' $0
+    IfErrors failed
+    StrCmp $0 0 0 failed
+    removeShortcuts:
+    RMDir /r "$INSTDIR\providers\Cloudflare"
+    RMDir "$INSTDIR\providers"
     Delete "$SMSTARTUP\Local MCP Gateway.lnk"
     Delete "$SMPROGRAMS\Local MCP Gateway\Local MCP Gateway.lnk"
     RMDir "$SMPROGRAMS\Local MCP Gateway"

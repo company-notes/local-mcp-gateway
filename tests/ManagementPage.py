@@ -24,6 +24,19 @@ class ManagementPage:
         element.clear()
         element.send_keys(str(value))
 
+    def provision(self, zone, token, deviceID, port, startGateway):
+        self.fill('provider-zone', zone)
+        self.fill('provider-apiToken', token)
+        self.fill('provider-deviceID', deviceID)
+        self.fill('gatewayPort', port)
+        checkbox = self.visible('startAfterProvision')
+        if checkbox.is_selected() != startGateway:
+            checkbox.click()
+
+        self.click('provisionTunnel')
+        self.waitForText('notice', 'Tunnel and gateway configuration saved.')
+        self.visible('configuredView')
+
     def configure(self, publicURL, port):
         self.fill('publicURL', publicURL)
         self.fill('gatewayPort', port)
