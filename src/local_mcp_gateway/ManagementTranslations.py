@@ -278,7 +278,12 @@ class ManagementTranslations:
         if (template === undefined) {
             throw new Error('Unknown translation key: ' + key);
         }
-        return template.replace(/\\{(\\w+)\\}/g, (match, name) => String(values[name] ?? match));
+        let result = template;
+        for (const [name, value] of Object.entries(values)) {
+            result = result.replaceAll('{' + name + '}', () => String(value));
+        }
+
+        return result;
     }
 
     providerText(descriptor, property) {
