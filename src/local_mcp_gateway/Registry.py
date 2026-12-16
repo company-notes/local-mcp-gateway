@@ -72,6 +72,7 @@ class Registry:
                 enabled INTEGER NOT NULL, retired INTEGER NOT NULL, oauthEnabled INTEGER NOT NULL,
                 upstreamSecretFile TEXT, tokenHash TEXT, tokenExpiry INTEGER, displayName TEXT NOT NULL
             )''')
+
             columns = {row['name'] for row in connection.execute('PRAGMA table_info(services)')}
             if 'displayName' not in columns:
                 connection.execute("ALTER TABLE services ADD COLUMN displayName TEXT NOT NULL DEFAULT ''")
@@ -134,9 +135,11 @@ class Registry:
 
         label = self.validateDisplayName(displayName if displayName is not None else name)
         secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
+
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             name = name or self._allocateName(connection)
+
             existing = self._find(connection, name)
             if existing is not None:
                 if (not existing.retired and existing.endpoint == endpoint and
@@ -154,6 +157,7 @@ class Registry:
     def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
         label = self.validateDisplayName(displayName) if displayName is not None else None
         secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
+
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)

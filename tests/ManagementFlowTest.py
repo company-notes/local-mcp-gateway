@@ -69,12 +69,14 @@ class ManagementFlowTest(ManagementBrowserTestBase):
         self.page.register('', endpoint, displayName='本機干擾')
         entry = json.loads(self.cli('list'))[0]
         slug = entry['name']
+
         self.assertEqual(entry['display_name'], '本機干擾', 'The registry preserves the Unicode label')
         self.assertRegex(slug, r'^mcp-[a-f0-9]{16}$', 'A stable slug is allocated automatically')
         self.page.waitForText('services', entry['public_url'])
 
         token = self.page.issueToken('本機干擾')
         connection = self.page.issuedConnection()
+
         self.assertEqual(connection['url'], entry['public_url'], 'Connection details include the public URL')
         self.assertEqual(connection['key'], 'Authorization', 'The HTTP header key is ready to copy')
         self.assertEqual(connection['value'], 'Bearer ' + token, 'The HTTP header value includes the Bearer prefix')
@@ -90,6 +92,7 @@ class ManagementFlowTest(ManagementBrowserTestBase):
 
         self.page.renameService('本機干擾', '桌面提醒工具')
         updated = json.loads(self.cli('list'))[0]
+
         self.assertEqual(updated, {**entry, 'display_name': '桌面提醒工具'},
                          'Renaming changes only the display label')
         self.page.reload()

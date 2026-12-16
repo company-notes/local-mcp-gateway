@@ -395,9 +395,11 @@ class ManagementUI {
 
     clearIssuedToken() {
         this.issuedService = null;
+
         for (const id of ['issuedURL', 'issuedHeaderKey', 'issuedHeaderValue', 'issuedHeader', 'issuedToken']) {
             this.element(id).value = '';
         }
+
         this.element('tokenPanel').hidden = true;
     }
 
