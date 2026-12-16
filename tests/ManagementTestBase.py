@@ -34,6 +34,8 @@ class ManagementTestBase(GatewayTestBase):
 
 
 class ManagementBrowserTestBase(ManagementTestBase):
+    browserLanguage = 'en-US'
+
     def setUp(self):
         if os.environ.get('LOCAL_MCP_GATEWAY_TEST_BROWSER') != '1':
             self.skipTest('Enable the real browser scenario on a machine with Chrome installed')
@@ -41,6 +43,8 @@ class ManagementBrowserTestBase(ManagementTestBase):
         super().setUp()
         options = Options()
         options.add_argument('--headless=new')
+        options.add_argument('--lang=' + self.browserLanguage)
+        options.add_experimental_option('prefs', {'intl.accept_languages': self.browserLanguage})
         options.add_argument('--no-sandbox')
         options.add_argument('--window-size=1440,1000')
         browser = webdriver.Chrome(options=options)

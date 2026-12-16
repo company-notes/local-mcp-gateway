@@ -15,7 +15,7 @@ flowchart LR
 
 Providers reside in the providers directory next to the gateway executable. Each subdirectory contains Provider.json and its executable. Only install trusted provider packages: provider code runs with the same local user permissions as the management application. The local administrator may select an alternate trusted directory using the management CLI's --providers-dir argument. A source checkout supports an optional source_module field for development.
 
-Provider.json uses snake_case for persisted manifest keys. Protocol version 1 defines id, name, description, executable, optional arguments, and fields. Each field declares id, label, type (text or password), required, and optional placeholder. The manager derives its form from these descriptors; Cloudflare-specific field names and API operations reside in the provider package.
+Provider.json uses snake_case for persisted manifest keys. Protocol version 1 defines id, name, description, executable, optional arguments, and fields. Each field declares id, label, type (text or password), required, and optional placeholder. The manager derives its form from these descriptors; Cloudflare-specific field names and API operations reside in the provider package. Providers may supply a translations map keyed by en, zh-TW or zh-CN on the manifest and individual field descriptors. The map overrides displayed name, description, label or placeholder strings; the default text is English. Field IDs and stored values are language-independent.
 
 ## 2. Process contract
 

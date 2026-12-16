@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 
@@ -83,6 +83,18 @@ class ManagementPage:
 
     def waitForText(self, id, content):
         self._wait.until(lambda browser: content in self.visible(id).text)
+
+    @property
+    def language(self):
+        return self._browser.find_element(By.TAG_NAME, 'html').get_attribute('lang')
+
+    def selectLanguage(self, language):
+        Select(self.visible('languageSelect')).select_by_value(language)
+        self._wait.until(lambda browser: self.language == language)
+
+    def reload(self):
+        self._browser.refresh()
+        self.visible('dashboard')
 
     def refresh(self):
         self.click('refresh')
