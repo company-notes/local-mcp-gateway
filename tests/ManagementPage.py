@@ -87,10 +87,31 @@ class ManagementPage:
         self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
         self.waitForText('services', displayName)
 
+    def _clipboardText(self):
+        return self._browser.execute_async_script(
+            'const done = arguments[0]; navigator.clipboard.readText().then(done, () => done(null));')
+
     def issuedConnection(self):
-        return {key: self.visible(id).get_attribute('value') for key, id in
-                (('url', 'issuedURL'), ('key', 'issuedHeaderKey'), ('value', 'issuedHeaderValue'),
-                 ('header', 'issuedHeader'), ('token', 'issuedToken'))}
+        origin = self._browser.current_url.split('/', 3)[:3]
+        self._browser.execute_cdp_cmd('Browser.grantPermissions',
+                                     {'origin': '/'.join(origin),
+                                      'permissions': ['clipboardReadWrite', 'clipboardSanitizedWrite']})
+        self._browser.execute_cdp_cmd('Page.bringToFront', {})
+        values = {'url': self.visible('issuedURL').get_attribute('value'),
+                  'token': self.visible('issuedToken').get_attribute('value')}
+        buttons = {'url': 'copyIssuedURL', 'token': 'copyToken', 'key': 'copyHeaderKey',
+                   'value': 'copyHeaderValue', 'header': 'copyHeader'}
+        for key, button in buttons.items():
+            self._browser.execute_async_script(
+                'const done = arguments[0]; navigator.clipboard.writeText("").then(() => done(true), () => done(false));')
+            self.click(button)
+            values[key] = self._wait.until(lambda browser: self._clipboardText())
+
+        return values
+
+    @property
+    def issuedFieldCount(self):
+        return len(self.visible('tokenPanel').find_elements(By.CSS_SELECTOR, 'input'))
 
     def issueToken(self, name):
         self.serviceAction(name, 'Issue token', confirm=True)

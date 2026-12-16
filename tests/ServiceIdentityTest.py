@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import sqlite3
+from contextlib import closing
 
 import requests
 
@@ -28,7 +29,7 @@ class ServiceIdentityTest(ManagementTestBase):
         entry, token = self.register('desktop', endpoint)
 
         # Restore the previous release's schema with all existing registration data.
-        with sqlite3.connect(self.dataDir / 'registry.sqlite3') as connection:
+        with closing(sqlite3.connect(self.dataDir / 'registry.sqlite3')) as connection, connection:
             connection.execute('ALTER TABLE services DROP COLUMN displayName')
 
         entries = json.loads(self.cli('list'))

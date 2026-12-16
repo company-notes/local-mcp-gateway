@@ -75,9 +75,11 @@ class ManagementFlowTest(ManagementBrowserTestBase):
         self.page.waitForText('services', entry['public_url'])
 
         token = self.page.issueToken('本機干擾')
+        self.assertEqual(self.page.issuedFieldCount, 2, 'Only the public URL and raw token are displayed')
         connection = self.page.issuedConnection()
 
-        self.assertEqual(connection['url'], entry['public_url'], 'Connection details include the public URL')
+        self.assertEqual(connection['url'], entry['public_url'], 'Copy URL provides the public URL')
+        self.assertEqual(connection['token'], token, 'Copy token provides the original credential')
         self.assertEqual(connection['key'], 'Authorization', 'The HTTP header key is ready to copy')
         self.assertEqual(connection['value'], 'Bearer ' + token, 'The HTTP header value includes the Bearer prefix')
         self.assertEqual(connection['header'], 'Authorization: Bearer ' + token, 'The complete header is available')

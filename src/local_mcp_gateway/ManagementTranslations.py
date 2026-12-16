@@ -94,12 +94,9 @@ class ManagementTranslations:
     "displayNamePlaceholder": "Desktop intervention",
     "routeSlug": "URL slug (optional)",
     "routeSlugHelp": "Use 1–63 lowercase letters, digits or hyphens; begin and end with a letter or digit. Leave blank to generate a permanent route.",
-    "headerKey": "HTTP header key",
-    "headerValue": "HTTP header value",
-    "fullHeader": "Complete HTTP header",
-    "copyHeaderKey": "Copy key",
-    "copyHeaderValue": "Copy value",
-    "copyHeader": "Copy header"
+    "copyHeaderKey": "Copy Header Key",
+    "copyHeaderValue": "Copy Header Value",
+    "copyHeader": "Copy full Header"
   },
   "zh-TW": {
     "administration": "本機管理",
@@ -184,11 +181,8 @@ class ManagementTranslations:
     "displayNamePlaceholder": "本機干擾",
     "routeSlug": "URL 識別碼（選填）",
     "routeSlugHelp": "使用 1–63 個小寫英文字母、數字或連字號，開頭及結尾須為字母或數字。留空自動產生固定網址。",
-    "headerKey": "HTTP Header 名稱",
-    "headerValue": "HTTP Header 值",
-    "fullHeader": "完整 HTTP Header",
-    "copyHeaderKey": "複製 Key",
-    "copyHeaderValue": "複製 Value",
+    "copyHeaderKey": "複製 Header Key",
+    "copyHeaderValue": "複製 Header Value",
     "copyHeader": "複製完整 Header"
   },
   "zh-CN": {
@@ -274,11 +268,8 @@ class ManagementTranslations:
     "displayNamePlaceholder": "本地干预",
     "routeSlug": "URL 标识符（可选）",
     "routeSlugHelp": "使用 1–63 个小写英文字母、数字或连字符，开头和结尾须为字母或数字。留空自动生成固定地址。",
-    "headerKey": "HTTP Header 名称",
-    "headerValue": "HTTP Header 值",
-    "fullHeader": "完整 HTTP Header",
-    "copyHeaderKey": "复制 Key",
-    "copyHeaderValue": "复制 Value",
+    "copyHeaderKey": "复制 Header Key",
+    "copyHeaderValue": "复制 Header Value",
     "copyHeader": "复制完整 Header"
   }
 }''')

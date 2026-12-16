@@ -70,10 +70,11 @@ class ManagementPage:
 <div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
 <section id="tokenPanel" hidden><h2><span data-i18n="remoteToken">Remote bearer token</span></h2><p><span data-i18n="tokenHelp">Copy this credential now. Issuing a new token replaces the previous one.</span></p>
 <label><span data-i18n="publicURL">Public HTTPS URL</span><input id="issuedURL" readonly></label><button id="copyIssuedURL" class="secondary" data-i18n="copyURL">Copy URL</button>
-<label><span data-i18n="headerKey">HTTP header key</span><input id="issuedHeaderKey" readonly></label><button id="copyHeaderKey" class="secondary" data-i18n="copyHeaderKey">Copy key</button>
-<label><span data-i18n="headerValue">HTTP header value</span><input id="issuedHeaderValue" readonly></label><button id="copyHeaderValue" class="secondary" data-i18n="copyHeaderValue">Copy value</button>
-<label><span data-i18n="fullHeader">Complete HTTP header</span><input id="issuedHeader" readonly></label><button id="copyHeader" class="secondary" data-i18n="copyHeader">Copy header</button>
-<label><span data-i18n="issuedToken">Issued bearer token</span><input id="issuedToken" readonly></label><div class="actions"><button id="copyToken"><span data-i18n="copyToken">Copy token</span></button>
+<label><span data-i18n="issuedToken">Issued bearer token</span><input id="issuedToken" readonly></label>
+<div class="actions"><button id="copyToken" data-i18n="copyToken">Copy token</button>
+<button id="copyHeaderKey" class="secondary" data-i18n="copyHeaderKey">Copy header key</button>
+<button id="copyHeaderValue" class="secondary" data-i18n="copyHeaderValue">Copy header value</button>
+<button id="copyHeader" class="secondary" data-i18n="copyHeader">Copy full header</button>
 <button id="closeToken" class="secondary"><span data-i18n="close">Close</span></button></div></section>
 </div></div>
 </main></body></html>"""
@@ -91,7 +92,7 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:aut
 .service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
 .url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
 #notice:not(:empty){background:#fff;border-left:3px solid #174c86;padding:12px 16px;color:#24354b}#notice.error{border-color:#b42318;color:#b42318}
-.languageControl{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.languageControl select{margin:0;width:auto}#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace;margin-bottom:14px}
+.languageControl{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.languageControl select{margin:0;width:auto}#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace}
 @media(max-width:640px){.brand span{display:none}main{padding:16px}section{padding:16px}header{padding:16px}}
 """
     _JS = """'use strict';
@@ -379,12 +380,17 @@ class ManagementUI {
         this.clearIssuedToken();
         this.issuedService = service.name;
         this.element('issuedURL').value = service.public_url;
-        this.element('issuedHeaderKey').value = 'Authorization';
-        this.element('issuedHeaderValue').value = 'Bearer ' + result.token;
-        this.element('issuedHeader').value = this.element('issuedHeaderKey').value + ': ' + this.element('issuedHeaderValue').value;
         this.element('issuedToken').value = result.token;
         this.element('tokenPanel').hidden = false;
         this.element('tokenPanel').scrollIntoView({block: 'nearest'});
+    }
+
+    get tokenFormats() {
+        const token = this.element('issuedToken').value;
+        const key = 'Authorization';
+        const value = 'Bearer ' + token;
+
+        return {copyToken: token, copyHeaderKey: key, copyHeaderValue: value, copyHeader: key + ': ' + value};
     }
 
     clearTokenFor(name) {
@@ -396,7 +402,7 @@ class ManagementUI {
     clearIssuedToken() {
         this.issuedService = null;
 
-        for (const id of ['issuedURL', 'issuedHeaderKey', 'issuedHeaderValue', 'issuedHeader', 'issuedToken']) {
+        for (const id of ['issuedURL', 'issuedToken']) {
             this.element(id).value = '';
         }
 
@@ -477,10 +483,9 @@ class ManagementUI {
         });
         this.bind('installService', 'click', () => this.background('PUT'));
         this.bind('uninstallService', 'click', () => this.background('DELETE'));
-        for (const [button, field] of [['copyIssuedURL', 'issuedURL'], ['copyHeaderKey', 'issuedHeaderKey'],
-                                       ['copyHeaderValue', 'issuedHeaderValue'], ['copyHeader', 'issuedHeader'],
-                                       ['copyToken', 'issuedToken']]) {
-            this.bind(button, 'click', () => this.copy(this.element(field).value));
+        this.bind('copyIssuedURL', 'click', () => this.copy(this.element('issuedURL').value));
+        for (const button of ['copyToken', 'copyHeaderKey', 'copyHeaderValue', 'copyHeader']) {
+            this.bind(button, 'click', () => this.copy(this.tokenFormats[button]));
         }
         this.bind('closeToken', 'click', () => this.clearIssuedToken());
 
