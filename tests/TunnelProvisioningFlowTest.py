@@ -69,7 +69,12 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
 
         self.assertNotIn(self.api.API_TOKEN, json.dumps(configuration), 'The management token is not persisted')
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
-        self.waitForConnector(stateDirectory / 'ConnectorInstalled')
+        marker = stateDirectory / 'ConnectorInstalled'
+        self.waitForConnector(marker)
+        if installedService:
+            self.assertFalse(json.loads(marker.read_text())['console_attached'],
+                             'The background connector must not attach to a console window')
+            self.assertTrue((stateDirectory / 'Connector.log').is_file(), 'Connector output must be logged')
         self.assertNotIn(self.api.API_TOKEN, (stateDirectory / 'Inputs.json').read_text(), 'The provider defaults omit passwords')
 
         writes = list(self.api.writes)
