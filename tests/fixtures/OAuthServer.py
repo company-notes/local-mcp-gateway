@@ -42,9 +42,11 @@ class OAuthServer:
     def run(self, port, certificate, key):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(certificate, key)
+
         app = web.Application()
         app.router.add_get('/health', self.health)
         app.router.add_post('/introspect', self.introspect)
+
         web.run_app(app, host='127.0.0.1', port=port, ssl_context=context, print=None)
 
 

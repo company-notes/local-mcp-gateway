@@ -35,6 +35,7 @@ class OAuthFlowTest(GatewayTestBase):
         certificatePath.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
         keyPath.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                              serialization.NoEncryption()))
+
         return certificatePath, keyPath
 
     def configurationArgs(self):
@@ -88,6 +89,7 @@ class OAuthFlowTest(GatewayTestBase):
                               'The client receives a scope challenge')
 
         self.assertEqual(self.callTool('desktop', 'oauth-desktop'), 'desktop', 'Authorized token reaches the MCP')
+
         self._stopProcess(self._provider)
         with self.request('desktop', 'oauth-desktop') as response:
             self.assertEqual(response.status_code, 503, 'Unavailable OAuth provider fails closed')

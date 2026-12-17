@@ -46,6 +46,7 @@ class LiveCloudflareFlowTest(GatewayTestBase):
     def _waitPublicEndpoint(self, connector, resourceURL):
         deadline = time.monotonic() + 180
         lastStatus = None
+
         while time.monotonic() < deadline:
             self.assertIsNone(connector.poll(), 'The real cloudflared connector must remain running')
             try:
@@ -68,6 +69,7 @@ class LiveCloudflareFlowTest(GatewayTestBase):
             self.skipTest('Configure an isolated real Cloudflare test zone and API token')
 
         self.assertTrue(zone and apiToken, 'Both real Cloudflare test settings are required')
+
         executable = shutil.which('cloudflared')
         self.assertIsNotNone(executable, 'Install cloudflared for the real-network acceptance scenario')
 
@@ -85,6 +87,7 @@ class LiveCloudflareFlowTest(GatewayTestBase):
 
         provisioner = TunnelProvisioner(api, profile, self.port)
         first, tunnelPath = provisioner.provision()
+
         restored = DeviceProfile(profile.path, profile.zone)
         second, restoredPath = TunnelProvisioner(api, restored, self.port).provision()
         self.assertEqual(second, first, 'Reconciliation preserves the real public endpoint')
@@ -93,12 +96,14 @@ class LiveCloudflareFlowTest(GatewayTestBase):
         self.HOST = profile.hostname
         self.publicURL = first['public_url']
         self.cli('configure', '--public-url', self.publicURL, '--port', str(self.port))
+
         endpoint = self.startSDKMCP('system')
         entry, token = self.register('system', endpoint)
         self.startGateway()
 
         tokenPath = self.directory / 'Connector.token'
         Connector.writeToken(tokenPath, provisioner.token(tunnelPath))
+
         command = [executable, 'tunnel', '--no-autoupdate', 'run', '--token-file', str(tokenPath)]
         connector, _logPath = self._spawn(command, 'cloudflared')
         self.addCleanup(self._stopProcess, connector)

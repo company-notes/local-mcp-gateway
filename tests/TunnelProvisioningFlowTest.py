@@ -17,16 +17,19 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
     def managementOptions(self):
         self.api = CloudflareFixture()
         self.addCleanup(self.api.close)
+
         root = Path(__file__).resolve().parents[1]
         providerDirectory = self.directory / 'plugins'
         plugin = providerDirectory / 'Cloudflare'
         plugin.mkdir(parents=True)
+
         manifest = json.loads((root / 'providers' / 'Cloudflare' / 'Provider.json').read_text(encoding='utf-8'))
         manifest.update({'executable': sys.executable, 'arguments': ['-m', 'tests.provisioning.RunProvider']})
         (plugin / 'Provider.json').write_text(json.dumps(manifest), encoding='utf-8')
 
         self.providerDirectory = providerDirectory
         self.addCleanup(self.cli, 'providers', 'remove', '--providers-dir', str(providerDirectory))
+
         self.environment['TEST_CLOUDFLARE_API_URL'] = self.api.url
         self.environment['PYTHONPATH'] = str(root) + os.pathsep + self.environment.get('PYTHONPATH', '')
         return ['--providers-dir', str(providerDirectory)]
@@ -70,6 +73,7 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         self.assertEqual(len(self.api.records), 1, 'The stable public hostname is provisioned')
 
         self.assertNotIn(self.api.API_TOKEN, json.dumps(configuration), 'The management token is not persisted')
+
         stateDirectory = self.dataDir / 'providers' / 'cloudflare'
         marker = stateDirectory / 'ConnectorInstalled'
         self.waitForConnector(marker)

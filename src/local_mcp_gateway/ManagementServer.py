@@ -229,6 +229,7 @@ class ManagementServer:
         app.router.add_put('/api/background-service', self._installService)
         app.router.add_delete('/api/background-service', self._uninstallService)
         app.router.add_delete('/api/management', self._stop)
+
         return app
 
     async def _serve(self, openBrowser):

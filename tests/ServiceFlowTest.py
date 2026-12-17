@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
+
 from local_mcp_gateway.ServiceManager import ServiceManager
 from local_mcp_gateway.Settings import DataDirectory
 from tests.GatewayTestBase import GatewayTestBase
@@ -16,6 +17,7 @@ class ServiceFlowTest(GatewayTestBase):
 
         endpoint = self.startMCP('desktop')
         _entry, token = self.register('desktop', endpoint)
+
         self.addCleanup(self.cli, 'service', 'uninstall')
         self.cli('service', 'install')
 

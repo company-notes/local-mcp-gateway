@@ -69,6 +69,7 @@ class CLI:
         service = commands.add_parser('service').add_subparsers(required=True)
         service.add_parser('install').set_defaults(handler=cls.installService)
         service.add_parser('uninstall').set_defaults(handler=cls.uninstallService)
+
         return parser
 
     @classmethod

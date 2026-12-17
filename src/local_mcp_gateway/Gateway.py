@@ -70,6 +70,7 @@ class Gateway:
                 headers = request.headers.getall('Authorization', [])
                 decision = await self._authorization.authorize(self._session, service,
                                                                headers[0] if len(headers) == 1 else '')
+
                 if decision == AccessDecision.UNAUTHENTICATED:
                     raise web.HTTPUnauthorized(headers={'WWW-Authenticate': self._authorization.challenge(service)})
                 if decision == AccessDecision.FORBIDDEN:
@@ -98,8 +99,10 @@ class Gateway:
         app = web.Application(client_max_size=self._settings.requestLimit)
         app.router.add_get('/.well-known/oauth-protected-resource/{name}/mcp', self._metadata)
         app.router.add_route('*', '/{name}/mcp', self._handle)
+
         app.on_startup.append(self._start)
         app.on_cleanup.append(self._stop)
+
         return app
 
     def run(self):
