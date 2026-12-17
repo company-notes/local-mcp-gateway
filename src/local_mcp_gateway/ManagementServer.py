@@ -247,6 +247,18 @@ class ManagementServer:
         finally:
             await runner.cleanup()
 
+    def _waitForShutdown(self):
+        # The authenticated stop has been acknowledged. Observe listener shutdown
+        # at the TCP layer; HTTP requests can be reset during graceful cleanup.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if not self._management.isPortListening(self._port):
+                return
+
+            time.sleep(0.1)
+
+        raise RuntimeError('Management server did not stop')
+
     def run(self, openBrowser=False, stop=False):
         if stop and not self._keyPath.exists():
             return
@@ -256,13 +268,7 @@ class ManagementServer:
         if existing:
             if stop:
                 self._request('/api/management', method='DELETE', authenticated=True)
-                deadline = time.monotonic() + 10
-                while time.monotonic() < deadline:
-                    if not self._isExisting():
-                        return
-                    time.sleep(0.1)
-
-                raise RuntimeError('Management server did not stop')
+                self._waitForShutdown()
             elif openBrowser:
                 self._openBrowser()
 
