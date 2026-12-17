@@ -49,6 +49,26 @@ jobs:
         run: choco install nsis --yes --no-progress
       - name: Build standalone executables
         run: python scripts/Build.py
+      - name: Prepare Linux user service manager
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          for attempt in {1..30}; do
+            if systemctl --user show-environment >/dev/null 2>&1; then
+              echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+              echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The native systemd user manager did not start" >&2
+          exit 1
+      - name: Verify macOS user service manager
+        if: runner.os == 'macOS'
+        run: launchctl print "gui/$(id -u)" >/dev/null
       - name: Packaged runtime scenario tests
         if: runner.os != 'Windows'
         shell: bash
@@ -57,6 +77,7 @@ jobs:
           "$binary" --version
           export LOCAL_MCP_GATEWAY_TEST_BINARY="$binary"
           export LOCAL_MCP_GATEWAY_TEST_BROWSER=1
+          export LOCAL_MCP_GATEWAY_TEST_SERVICE=1
           python -m unittest discover -s tests -p "*Test.py" -v
       - name: Installed Windows runtime scenario tests
         if: runner.os == 'Windows'

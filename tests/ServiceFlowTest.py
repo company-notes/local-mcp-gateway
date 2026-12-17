@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
-import sys
-
+from local_mcp_gateway.ServiceManager import ServiceManager
+from local_mcp_gateway.Settings import DataDirectory
 from tests.GatewayTestBase import GatewayTestBase
 
 
 class ServiceFlowTest(GatewayTestBase):
     def testInstalledServiceLifecycle(self):
         """Install a background gateway, call a registered tool, and remove the service."""
-        if sys.platform != 'win32' or os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') != '1':
-            self.skipTest('Enable explicitly on an isolated Windows installation')
+        if os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') != '1':
+            self.skipTest('Enable explicitly under an isolated OS user with a native service manager')
+
+        manager = ServiceManager.create(DataDirectory(self.dataDir))
+        self.assertFalse(manager.installed, 'Use an isolated OS user without an existing gateway service')
 
         endpoint = self.startMCP('desktop')
         _entry, token = self.register('desktop', endpoint)
