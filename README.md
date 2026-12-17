@@ -1,11 +1,11 @@
 # Local MCP Gateway
 
-A registration-based local MCP gateway with persistent remote endpoints, centralized OAuth and bearer authentication, and tunnel-agnostic connectivity.
+Connect cloud AI applications to MCP servers running on your computer through one stable HTTPS address.
 
-Local MCP Gateway enables cloud AI applications to securely access MCP servers running on a user's computer. Each device shares a stable HTTPS entry point. Developers publish services through a local registration interface, while the gateway handles routing and remote access authorization centrally.
+MCP (Model Context Protocol) lets AI applications discover and call tools provided by local software. Local MCP Gateway publishes existing HTTP MCP servers through a common gateway that manages access credentials, request routing, and network connectivity. Each registered service has its own stable URL.
 
-The project serves as shared infrastructure for existing services and customer deployments. The documentation defines the target architecture and standard workflows.
-
-**Start here: [Project purpose and architecture](docs/README.md) · [Quick start](docs/QuickStart.md).**
+- [Quick Start](docs/QuickStart.md) — install, publish a service, and connect an AI client.
+- [Purpose and Architecture](docs/README.md) — understand the system and its components.
+- [Development and Acceptance](docs/Implementation.md) — build, test, and validate deployments.
 
 License: [Apache License 2.0](LICENSE).

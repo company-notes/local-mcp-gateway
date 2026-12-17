@@ -1,34 +1,53 @@
 # Tunnel Providers
 
-A tunnel provider is an optional local deployment plugin that establishes a publicly reachable HTTPS origin for the gateway. The gateway's HTTP routing, registry and authorization depend only on the public origin and data port. The management application discovers provider manifests and renders their declared fields.
+A tunnel provider is a trusted local plugin that establishes the public HTTPS origin and manages connectivity for the gateway. The gateway depends on the canonical origin and data port; providers own their cloud API and connector lifecycle.
 
 ```mermaid
 flowchart LR
-    UI["Local management UI"] --> M["Provider manager"]
-    M -->|JSON stdin / stdout| P["Cloudflare provider executable"]
+    UI["Management UI"] --> M["Provider manager"]
+    M -->|Versioned JSON over stdin/stdout| P["Cloudflare provider"]
     M -->|Same contract| X["Other trusted provider"]
-    P --> C["Cloudflare API / connector"]
-    M -->|Public URL and data port| G["Gateway configuration"]
+    P --> C["Cloud resources and connector"]
+    M -->|Canonical origin + port| G["Gateway settings"]
 ```
 
-## 1. Discovery and installation
+## 1. Install a provider
 
-Providers reside in the providers directory next to the gateway executable. Each subdirectory contains Provider.json and its executable. Only install trusted provider packages: provider code runs with the same local user permissions as the management application. The local administrator may select an alternate trusted directory using the management CLI's --providers-dir argument. A source checkout supports an optional source_module field for development.
+Place each provider in a subdirectory of `providers/` beside the gateway executable. Each subdirectory contains its executable and a `Provider.json` manifest. Source checkouts can declare a Python `source_module`. An administrator can select an alternate trusted directory through `mcp-gateway manage --providers-dir PATH`.
 
-Provider.json uses snake_case for persisted manifest keys. Protocol version 1 defines id, name, description, executable, optional arguments, optional log_file (a diagnostic log filename relative to provider state), and fields. Each field declares id, label, type (text or password), required, and optional placeholder. The manager derives its form from these descriptors; Cloudflare-specific field names and API operations reside in the provider package. Providers may supply a translations map keyed by en, zh-TW or zh-CN on the manifest and individual field descriptors. The map overrides displayed name, description, label or placeholder strings; the default text is English. Field IDs and stored values are language-independent.
+The manifest is a persisted JSON file with snake_case keys. The management application constructs its form from the field declarations.
 
-## 2. Process contract
+| Manifest key | Meaning |
+|---|---|
+| `protocol_version` | Process protocol version (1) |
+| `id` | Unique provider ID: lowercase letter followed by up to 39 lowercase letters, digits or hyphens |
+| `name`, `description` | English default presentation |
+| `executable`, optional `arguments` | Trusted local process command |
+| `source_module` | Optional source-development module |
+| `log_file` | Optional log filename relative to provider state |
+| `fields` | Form definitions with id, label, type (text/password), required, and optional placeholder |
+| `translations` | Optional en, zh-TW, and zh-CN overrides on the manifest or individual field declarations |
 
-The manager launches the provider executable directly, without a shell. JSON input is passed through standard input. The executable returns one JSON object on standard output and exits. Exit code zero indicates success; errors return a nonzero exit code and a short secret-free error message in the error field. The manager does not display arbitrary stderr output. The process has a bounded execution deadline.
+Use language-independent field IDs. Translations can override name, description, label, and placeholder. See the bundled [Provider.json](../providers/Cloudflare/Provider.json) for an implementation example.
 
-The request contains protocolVersion (1), operation, and an assigned stateDirectory. The provision operation also receives fields, gatewayPort and expectedPublicURL. The latter is the configured public origin, if one exists. Provisioning must preserve it and the supplied data port. A successful result contains publicURL and gatewayPort. The manager validates that the initial data port is available before provisioning and verifies the returned HTTPS origin and port before saving it.
+## 2. Process protocol
 
-The resume operation restores the locally configured connector using its existing credential; remove stops and unregisters the locally managed connector without deleting cloud resources. Both operations return an empty object on success. Providers keep their own durable identity and credential state beneath stateDirectory. The manager persists only non-password field defaults for convenience.
+The manager starts the executable directly and exchanges one JSON request and one JSON response through standard input and output. Each operation has a 180-second deadline. Use exit code zero for success and a nonzero exit code with a short secret-free `error` message for failure.
 
-## 3. Security and lifecycle
+All requests include `protocolVersion` (1), `operation`, and an assigned `stateDirectory`.
 
-Use the authenticated loopback management plane defined in [Security](Security.md). Secrets travel in the request body and process input; provider implementations must keep them out of logs, persisted non-secret configuration and returned diagnostics. The management host never sends the gateway's own access token to a provider. Provider commands and executable paths originate from trusted local manifests, never browser inputs.
+| Operation | Additional request fields | Successful response |
+|---|---|---|
+| `provision` | `fields`, `gatewayPort`, `expectedPublicURL` (configured origin or null) | `publicURL`, `gatewayPort` |
+| `resume` | None | Empty object |
+| `remove` | None | Empty object |
 
-Providers own cloud resource reconciliation, connector installation and recovery. The manager serializes provisioning operations and retains the canonical gateway origin. Installer upgrades stop and resume bundled provider connectors; uninstallation stops local provider connectors and retains durable recovery state.
+Provision establishes or reconciles the device identity and connector configuration. A configured origin and port must be preserved. The management server serializes configuration changes, checks initial data-port availability, and validates the returned origin and port. The provider persists its durable state in the assigned directory.
 
-The bundled Cloudflare implementation and deployment procedure are documented in [Cloudflare Provisioning](CloudflareProvisioning.md).
+Resume restores the local connector with its existing credential. Remove stops and unregisters the local connector while retaining cloud resources and recovery state. Cloud resource retirement belongs to the service operator.
+
+## 3. Trust and lifecycle
+
+Providers run with the local administrator's process privileges and are installed only from trusted packages. The authenticated [local control plane](Security.md#4-local-trust-boundary) sends credentials through the process input. Store password fields securely; the manager persists only non-password input defaults. Return sanitized diagnostics, and keep raw secrets out of logs, process output, and persisted nonsecret settings.
+
+Bundled provider connectors are stopped and resumed during Windows installer upgrades. The [Cloudflare provisioning](CloudflareProvisioning.md) and [deployment](Deployment.md) documents define its concrete operational workflow.

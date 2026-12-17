@@ -1,93 +1,95 @@
 # Authentication, Authorization, and Trust Boundaries
 
-This document defines the trust contract between the gateway, authorization server, and local services in the [overall architecture](README.md). Published MCP servers may control customer devices, so they require security controls appropriate for internal APIs.
+Local MCP servers can operate sensitive applications or control devices. The gateway validates each public request before forwarding it. The local administrator manages the service registry and grants, while the business server owns tool-level permissions and operation safety.
 
-## 1. Three independent identities
-
-| Identity | Responsibility and credentials |
-|---|---|
-| Tunnel Connector | Establishes a Cloudflare connection using a device-specific Tunnel Token. This token is exclusively for connecting to Cloudflare. |
-| Remote MCP Client | Uses an OAuth access token or an administrator-issued service-specific bearer token to call authorized MCP services. |
-| Local Administrator | Manages registry entries, access policies, and credentials through the management interface or CLI and OS-protected local data directory. |
-
-Each identity has its own permissions and revocation mechanism. A Tunnel Token cannot substitute for an MCP access token. Knowing a public URL does not grant permission to operate a service.
-
-## 2. Shared OAuth and bearer authentication model
-
-The OAuth Authorization Server handles user sign-in, consent, and token issuance. The gateway acts as a Resource Server (a server protecting access to a resource), validating access tokens and enforcing service-level access policies.
-
-The standard architecture uses a shared cloud authorization service for identity verification and token issuance. Select a mature OAuth/OIDC implementation or an existing identity service and configure all gateways to use it. OIDC (OpenID Connect) is an identity layer built on OAuth. The gateway validates API access tokens; ID tokens are intended for identity information, not API access. The specific identity provider is selected during implementation and must pass the protocol and isolation acceptance criteria in this document.
-
-```mermaid
-sequenceDiagram
-    participant C as MCP Client
-    participant G as Gateway / Resource Server
-    participant A as Shared Authorization Server
-    participant U as User
-    C->>G: Request service endpoint
-    G-->>C: 401 + WWW-Authenticate
-    C->>G: Read Protected Resource Metadata
-    G-->>C: Canonical resource + authorization server
-    C->>A: Discover authorization settings and register client
-    C->>A: Authorization Code + PKCE / resource
-    A->>U: Sign in and approve service access
-    U-->>A: Grant consent
-    A-->>C: Authorization Code
-    C->>A: Exchange code + verifier
-    A-->>C: Access Token / applicable Refresh Token
-    C->>G: Authorization: Bearer ACCESS_TOKEN
-    G->>G: Validate token and service permissions
-    G-->>C: Proxy MCP response
-```
-
-PKCE (Proof Key for Code Exchange) protects the authorization code exchange using a one-time verifier. Protected Resource Metadata is a public JSON document that tells MCP clients which authorization server protects the resource.
-
-### OAuth implementation contract
-
-- Follow the MCP Authorization specification and OAuth 2.1. Support the client registration mechanisms required by the target AI clients: pre-registration, Client ID Metadata Documents, or Dynamic Client Registration, as established by compatibility testing.
-- An unauthenticated request returns HTTP 401 with a `WWW-Authenticate: Bearer resource_metadata="..."` challenge pointing to the service's RFC 9728 Protected Resource Metadata. For `https://mcp-pc01.example.com/android/mcp`, the path-specific metadata URL is `https://mcp-pc01.example.com/.well-known/oauth-protected-resource/android/mcp`. Public metadata contains only the information required for protocol discovery.
-- Metadata uses the configured canonical resource URL (the unique standard public URL) and lists trusted authorization servers. The authorization service provides RFC 8414 or OIDC discovery metadata.
-- Authorization Code Flow uses PKCE S256, strict redirect URI validation, state, and the resource parameter required by the MCP specification. Access tokens are bound to their designated resource.
-- The gateway verifies token signatures or performs introspection (querying the authorization server for token status), according to the issuer's contract. Validate issuer, audience/resource, expiry, scope, user, device, and service ID permissions. Key rotation, revocation, and cache lifetimes follow the identity service policy.
-- The authorization service receives eligible public resources and customer permissions through the operator's authenticated management workflow. Local ports remain in the local registry. Provision the public resource and its grants at the authorization server before registering it with OAuth enabled. Revocation and deletion must affect existing grants.
-- AI clients requiring interactive sign-in use OAuth. Programmatic clients may use administrator-issued, high-entropy, service-specific bearer tokens with expiry, rotation, and revocation. Store static tokens only as secure hashes and display the secret once at issuance. The gateway maintains one active static credential per service; issuing a new credential rotates the previous one.
-
-OAuth and static bearer tokens resolve to the same authorization information (principal, device, service_id, scope, expiry). All business requests use a common authorization check. The default authorization unit is an individual MCP service. Services that require tool-level permissions or local approval implement these controls in the business MCP server, ensuring that side-effecting operations receive appropriate oversight.
-
-## 3. Local trust boundary
+## 1. Credential ownership
 
 ```mermaid
 flowchart LR
-    Internet["Remote Client"] -->|HTTPS + Access Token| Gateway
-    subgraph Local["Managed customer device"]
-        Gateway["Gateway public data entry point<br/>Bound to loopback"]
-        Admin["Local Administrator"]
-        IPC["Web management :9001 / CLI<br/>OS-protected local storage"]
-        R[("Registry")]
-        MCP["Local MCP<br/>Loopback / privilege isolation"]
-        Admin --> IPC --> R
-        R --> Gateway
-        Gateway -->|Authorized request| MCP
-    end
+    Admin["Local administrator"] -->|Management key| UI["Local control plane"]
+    Client["Remote MCP client"] -->|Remote access token| G["Gateway"]
+    G -->|Separate upstream credential| M["Local MCP"]
+    Operator["Service operator"] -->|Restricted API token| CF["Cloudflare API"]
+    Connector["cloudflared"] -->|Device tunnel token| Edge["Cloudflare Edge"]
 ```
 
-- Bind the gateway and local MCP servers to loopback (127.0.0.1 or ::1) by default. Cloudflare ingress points exclusively to the gateway. Registry management uses local OS permissions and remains separate from the public HTTP router. The browser administration process binds exclusively to 127.0.0.1 on a separate port, validates Host and Origin, rejects cross-site requests, and requires a separate high-entropy management key for every API operation. The key is stored in the private data directory; the launcher verifies the existing management process using an HMAC challenge before opening the browser. The key is transferred through a URL fragment and kept in browser session storage. Responses disable caching and framing; scripts and styles are served locally. Expose only the gateway data port through the tunnel.
-- Loopback isolates external networks but cannot protect against untrusted local processes. Highly privileged MCP servers require OS account or process isolation, dedicated local upstream credentials, or permission-protected transport, with appropriate operation confirmation in the business layer. Run the gateway and MCP servers with least privilege.
-- The registry accepts explicitly registered local HTTP endpoints. Parse and validate scheme, host, port, and path; use a loopback allowlist to prevent arbitrary forwarding, SSRF (Server-Side Request Forgery), DNS rebinding (crossing the local security boundary through DNS changes), path traversal, and cross-service routing.
-- Validate Host and Origin against the configured public hostname. Reject untrusted origins when the Origin header is present. Reconstruct upstream Host according to the registered local service configuration. Maintain effective Origin validation at both the gateway and upstream service.
-- The gateway consumes external access tokens. Services requiring upstream authentication use separately configured credentials. This prevents token passthrough, where a token issued for the gateway is forwarded to a different resource.
-- Strip spoofable proxy identity headers supplied by clients and establish the required headers within the trusted proxy boundary. Reject HTTP paths outside the registry and system allowlist by default.
-- Service names, URLs, session IDs, and local ports are routing or identification information, not authentication credentials.
+| Credential | Owner and purpose |
+|---|---|
+| Cloudflare API token | Operator creates and reconciles tunnel and DNS resources; handled by the provider. |
+| Device tunnel token | Connector authenticates its outbound tunnel connection. |
+| Remote MCP access token | AI client proves authorization to a specific MCP resource. |
+| Management key | Local browser authenticates management API calls. |
+| Upstream bearer credential | Gateway authenticates to a local MCP server that requires its own token. |
 
-## 4. Auditing and revocation
+Credentials belong to separate trust boundaries. The gateway consumes the remote Authorization header and constructs the upstream credential from the configured local file. Public URLs and service identifiers are routing information, not credentials. Keep management and upstream secrets on the device, and operator credentials in an appropriate secret store. See [Cloudflare Provisioning](CloudflareProvisioning.md) for provider credential handling.
 
-Record timestamps, device and service IDs, caller identity, request outcome, latency, transferred data, and request ID. Exclude Authorization headers, cookies, full tool payloads, screenshots, and secrets from default logs. Retention follows the customer's service policy.
+## 2. Service bearer tokens
 
-Disabling a service and revoking a token block subsequent requests. An already authorized request may have executed its tool or may still be streaming until its bounded request deadline. For emergency isolation, stop the gateway and revoke the device tunnel; local business services remain responsible for the effects of operations that have already run. All deployments provide operational revocation and disablement procedures, as defined in [Deployment and Operations](Deployment.md).
+The standard static credential is a high-entropy token prefixed with `lmg_`. The gateway stores a SHA-256 digest and expiry, compares the digest using a constant-time comparison, and displays the raw credential at issuance. Each service has one active static credential; issuing a replacement rotates it. The default lifetime is 90 days, configurable from 1 to 365 days using `token-issue --days`.
 
-## 5. Specification references
+Clients transmit `Authorization: Bearer <token>` over HTTPS. See [Quick Start](QuickStart.md#3-register-a-local-mcp) for client configuration.
 
-- [MCP Authorization (2025-11-25 baseline)](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
-- [MCP Security Best Practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices)
-- [RFC 9728: OAuth Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728)
-- [RFC 8707: Resource Indicators](https://www.rfc-editor.org/rfc/rfc8707)
+## 3. External OAuth integration
+
+OAuth is an authorization protocol that lets a user grant an application access to a resource. The authorization server handles identity, client registration, user consent, and access token issuance. Local MCP Gateway acts as the resource server, validating access tokens and protecting the MCP endpoint. An external authorization server is required for this flow.
+
+```mermaid
+sequenceDiagram
+    participant C as MCP client
+    participant G as Gateway
+    participant A as Authorization server
+    participant U as User
+    C->>G: Request protected MCP
+    G-->>C: 401 + resource metadata URL + scope
+    C->>G: Read protected resource metadata
+    G-->>C: Resource, issuer, required scope
+    C->>A: Discover server and authorize resource
+    A->>U: Sign in and consent
+    U-->>A: Approve service access
+    A-->>C: Authorization code and token exchange
+    C->>G: Bearer access token
+    G->>A: HTTPS token introspection
+    A-->>G: Active grant, audience, scope and expiry
+    G-->>C: Authorized MCP response
+```
+
+Protected Resource Metadata (RFC 9728) tells the MCP client which authorization server protects a resource and which scopes are supported. Token introspection (RFC 7662) is an authenticated HTTPS request to the authorization server to check the token's current grant.
+
+### Authorization contract
+
+- Register the exact public MCP URL at the authorization server and grant eligible users the service-level `mcp:invoke` scope. The URL identifies both the device and the service; the issuer owns the user-to-resource permission mapping.
+- The authorization server supports the target client's MCP OAuth flow, including discovery, client registration, authorization code flow with PKCE S256 (a one-time code verifier), strict redirect validation, resource indicators, expiry, refresh, and revocation.
+- The gateway advertises `/.well-known/oauth-protected-resource/<slug>/mcp` and the supported scope in metadata. Its authentication challenge identifies the metadata URL and required scope.
+- Introspection returns `active: true`, a nonempty `sub`, the configured `iss`, an unexpired numeric `exp`, an `aud` equal to the exact canonical public MCP URL (string or single-element array), and a space-separated `scope` containing `mcp:invoke`.
+- Missing or invalid grants receive 401; a grant for another resource receives 403. A grant with insufficient scope receives 403 with an `insufficient_scope` challenge. Provider failure receives 503. Each OAuth request performs introspection so the provider controls revocation.
+- The service is the authorization unit. Tool-specific restrictions and local approval belong in the local MCP server.
+
+Configure the issuer and its confidential introspection client when setting up the gateway:
+
+```bash
+mcp-gateway configure --public-url https://mcp-pc01.example.com \
+  --oauth-issuer https://auth.example.com \
+  --oauth-introspection-url https://auth.example.com/introspect \
+  --oauth-client-id gateway-pc01 \
+  --oauth-secret-file /private/gateway-client-secret.txt
+mcp-gateway register system http://127.0.0.1:3002/mcp --oauth
+```
+
+Provision the resource and its grant at the authorization server before registration. For an OAuth deployment, complete the actual client consent and revocation acceptance in [Development and Acceptance](Implementation.md#4-deployment-acceptance).
+
+## 4. Local trust boundary
+
+The public router exposes registered MCP resources and OAuth metadata on the data port. The local management process binds to 127.0.0.1 on a separate port.
+
+- Management API operations require the independent management key. The launcher verifies the existing management process with an HMAC challenge and opens the browser using a URL fragment; the browser removes the fragment and retains the key for the tab session. Management validates Host and Origin, rejects cross-site access, and applies restrictive browser response headers.
+- The gateway validates the public Host and any Origin against its configured origin. The registry accepts only explicit loopback HTTP endpoints. The proxy removes external authorization, cookies, and spoofable forwarding headers and uses the registered local endpoint.
+- Loopback protects against external network access. Untrusted local processes require OS account isolation, least privilege, and appropriate upstream authentication. Keep the data directory and credential files private; Unix-like systems enforce ownership and restrictive permissions, and Windows deployments use private per-user storage and appropriate NTFS permissions.
+- Expose only the gateway data port through the tunnel. The management port and local business ports must remain private.
+
+## 5. Revocation and diagnostic logs
+
+Disabling a service or revoking its credential blocks subsequent requests. Requests already authorized may have executed a tool or may continue streaming until their deadline. Emergency isolation stops the gateway and revokes its device tunnel; the business server owns restoration of completed side effects. See [Deployment](Deployment.md#4-operation-and-retirement).
+
+Gateway logs record service, request method, elapsed time, and operational failures. Management and connector logs aid local diagnosis. For customer deployments requiring compliance auditing, configure the surrounding operational audit system to retain appropriate caller, device, outcome, and request identifiers. Protect logs and exclude secrets, authorization headers, screenshots, and full tool payloads.
+
+References: [MCP Authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [MCP Security Best Practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices), [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728), [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662), [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707).

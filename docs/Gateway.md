@@ -1,89 +1,89 @@
 # Service Registration and HTTP Proxying
 
-Start with [Project Purpose and Architecture](README.md). This document defines the local gateway's service management and data forwarding contracts.
+The gateway publishes registered local MCP endpoints under one public HTTPS origin. It handles HTTP transport and access control while each registered server owns its MCP implementation. See the [overall architecture](README.md).
 
 ## 1. Registration and request flow
 
 ```mermaid
 sequenceDiagram
-    participant D as Developer / Local Application
+    participant D as Developer / local administrator
+    participant R as Registry
+    participant A as Remote MCP client
     participant G as Gateway
-    participant R as Local Registry
-    participant M as Local MCP
-    participant A as Cloud AI
-    D->>M: Start Streamable HTTP server
-    D->>R: Register name and endpoint through local CLI
-    R->>R: Validate target and persist service configuration
-    R-->>D: Stable public endpoint
-    D->>A: Configure MCP URL and authorize access
-    A->>G: Send authorized HTTP request through tunnel
-    G->>R: Resolve current service configuration
-    G->>G: Check permissions, apply limits, select route
-    G->>M: Forward to registered endpoint
-    M-->>G: HTTP JSON or SSE response
+    participant M as Local MCP server
+    D->>M: Start local HTTP MCP
+    D->>R: Register display name, slug, endpoint
+    R-->>D: Stable public URL
+    D->>A: Configure URL and credential
+    A->>G: Authorized MCP request
+    G->>R: Resolve service and policy
+    G->>M: Forward HTTP request
+    M-->>G: JSON or SSE response
     G-->>A: Stream response
 ```
 
-## 2. Stable service identity
+## 2. Service identity
 
-Public MCP endpoints follow the pattern `https://<device-hostname>/<url-slug>/mcp`. The device hostname is assigned during provisioning. A service has a mutable Unicode display name (1–120 printable characters), an immutable URL slug, and a persistent internal service ID. The administrator may specify a slug of 1–63 lowercase ASCII letters, digits, or hyphens, beginning and ending with an alphanumeric character. Leaving the slug empty allocates a unique permanent slug. System names are reserved.
+The public URL follows `https://<device-hostname>/<url-slug>/mcp`. The device hostname is assigned by the tunnel provider.
 
-Slugs are unique within a device; display names may be shared. Editing the display name or upstream endpoint preserves the public URL, service ID and existing credentials. An upgrade assigns existing services their current slug as the initial display name. Retiring a service permanently reserves its slug to prevent existing grants from applying to a replacement.
-
-Each registry record contains the following logical fields:
-
-| Field | Description |
+| Field | Meaning and constraints |
 |---|---|
-| service_id | Persistent, unique ID assigned by the gateway for authorization and auditing |
-| name | Immutable URL slug used in the public path |
-| display_name | Mutable Unicode display name |
-| upstream_endpoint | Complete local HTTP MCP URL, such as http://127.0.0.1:3001/mcp |
-| enabled | Whether remote requests are accepted |
-| access_policy | Reference to authorization settings, defined in [Authentication and Security](Security.md) |
-| upstream_credential_ref | Optional reference to upstream credentials held in the local secret store |
+| Service ID | Permanent internal unique identifier |
+| Display name | Mutable Unicode label, 1–120 printable characters; labels can repeat |
+| URL slug | Immutable, device-unique path identifier, 1–63 lowercase ASCII letters, digits, or hyphens; begins and ends with a letter or digit |
+| Upstream endpoint | Complete explicit loopback HTTP URL with port and path; accepts 127.0.0.1 or ::1 |
+| Enabled | Controls whether authorized remote requests can be forwarded |
+| Authorization | Service bearer credential and optional OAuth setting |
+| Upstream credential | Reference to a private credential file for the local MCP server |
 
-Service availability is determined by upstream connection results and remains separate from persistent registration. A stopped service retains its registration and resumes with the same URL. Health checks must avoid invoking tools that have side effects.
+The registry allocates a random permanent slug when the administrator leaves it empty. The system reserves `health`, `oauth`, and `admin`. A retired service retains its slug reservation to protect existing authorization grants from reassignment.
 
-## 3. Local management interface
+Renaming a service or changing its upstream port preserves its service ID, slug, and remote credential. Identical registration with an explicit slug is idempotent; use the update operation for changes. A temporarily offline service retains its registration.
 
-The local Web management interface and CLI provide the same registration operations for developers and third-party services. The gateway, management process, and CLI run under the same authorized operating-system user and access a private local data directory. SQLite transactions coordinate concurrent updates. This also lets an existing service register by invoking the CLI without importing gateway code. The management process listens on 127.0.0.1:9001 by default, independently of the gateway's public-facing port. The public HTTP router exposes only registered MCP resources and OAuth metadata.
+The registration and list commands expose the keys `service_id`, `name` (slug), `display_name`, `public_url`, `upstream_endpoint`, `enabled`, and `oauth_enabled`. SQLite transactions coordinate updates by the browser and CLI. The gateway resolves each incoming request against the current registry.
 
-Registration returns the service ID, name, public endpoint, enabled status, and OAuth configuration as JSON. Repeating an identical registration with an explicit slug is idempotent; changing a display name or endpoint uses the explicit update operation. The gateway reads current registry entries for incoming requests, so successful configuration updates take effect without restarting it. Store upstream credentials in a private credential file, separate from the registry. See [Quick Start](QuickStart.md) for the management interface and automation commands.
+## 3. HTTP transport
 
-An OS-protected IPC (Inter-Process Communication) adapter may later expose the same management contract to applications that need a separate process identity. The registry remains the single source of truth.
+Streamable HTTP is the standard MCP HTTP transport. JSON-RPC messages represent initialization, tool discovery, invocation, and notifications; SSE (Server-Sent Events) provides incremental response events over HTTP.
 
-## 4. HTTP routing contract
+- Route GET, POST, and DELETE to the registered complete upstream URL, preserving the request query string.
+- Preserve MCP protocol and session headers, content type, accept headers, response status, and response bytes where permitted by the [security contract](Security.md).
+- Forward each response incrementally and release the upstream connection on downstream cancellation. Tool calls may produce side effects; automatic retries of uncertain invocations are prohibited.
+- Use the canonical upstream path. Upstream redirects are rejected; an upstream authentication failure is reported as a gateway error.
+- Each server owns its tools, prompts, resources, and MCP sessions.
 
-The public path `/android/mcp` maps to the registered endpoint `http://127.0.0.1:3001/mcp`. The gateway routes using the registered complete URL and preserves valid query strings. The initial scope is local Streamable HTTP MCP endpoints; the service contract determines the target path and HTTP methods.
+A stdio MCP communicates over standard input/output. Use an independent Streamable HTTP adapter for stdio-only or legacy HTTP+SSE servers, then register the adapter's local HTTP endpoint.
 
-The gateway uses mature HTTP server and reverse proxy components to provide the following capabilities:
+## 4. Resource limits
 
-- Preserve HTTP methods, JSON-RPC messages, Content-Type, Accept, MCP-Protocol-Version, and relevant MCP session and SSE headers.
-- Forward response data incrementally. SSE (Server-Sent Events) delivers events over a long-lived HTTP response; forwarding must maintain low event latency without buffering the complete response.
-- Handle GET, POST, and protocol-required DELETE requests correctly. Preserve upstream HTTP status codes, necessary response headers, and MCP error semantics.
-- Remove hop-by-hop headers (headers specific to the current HTTP connection) and reconstruct Host, Content-Length, and necessary forwarding information. Follow [Authentication and Security](Security.md) for Origin, Authorization, and trusted headers.
-- Cancel or release upstream transport resources when the client disconnects. Tool execution may already have produced side effects; the gateway must never automatically retry a tool call whose completion is uncertain.
-- Keep MCP session identifiers associated with the correct service route. Each MCP server retains its own tools, resources, prompts, and application-level session state.
+The limits protect a device against excessive work and maintain capacity for ordinary requests while GET streams are active.
 
-Streamable HTTP is MCP's standard HTTP transport, supporting JSON responses and optional SSE streams. The stdio transport exchanges MCP messages through a process's standard input and output. A stdio-only MCP server first uses an independent MCP HTTP adapter to expose a Streamable HTTP endpoint, then follows the same registration flow. Support for legacy HTTP+SSE, when required, uses a protocol-compatible adapter that preserves the relationship between the SSE and message endpoints.
+| Limit | Default | Configuration |
+|---|---:|---|
+| Request body | 8 MiB | `request_limit` in gateway config |
+| Response body | 32 MiB | `response_limit` in gateway config |
+| Total upstream request time | 300 seconds | `request_timeout` in gateway config |
+| Upstream connection time | 5 seconds | Gateway HTTP client |
+| Concurrent requests per device | 32 | `ResourceLimits` policy |
+| Concurrent requests per service | 4 | `ResourceLimits` policy |
+| Concurrent GET streams per service | 2 | `ResourceLimits` policy |
+| Requests per service per minute | 120 | `ResourceLimits` policy |
 
-## 5. Errors and resource management
+Limits are enforced locally regardless of the chosen tunnel. Response bytes are counted during forwarding. An oversized response whose headers have already been sent is terminated. Tune workloads and evaluate longer streams through [deployment acceptance](Implementation.md#4-deployment-acceptance).
 
-| Condition | Gateway behavior |
-|---|---|
-| Unknown service | 404 |
-| Registered but disabled or offline service | Return 503 to authorized requests; preserve the stable service name |
-| Missing or invalid credentials | 401 with authorization challenge as specified in the security contract |
-| Valid credential with insufficient permissions | 403 |
-| Request exceeds size limit | 413 |
-| Concurrency, rate, or resource limit exceeded | 429, with Retry-After where applicable |
-| Upstream error or timeout | 502 / 504; terminate the stream if the response has already started |
+## 5. HTTP outcomes
 
-Apply configurable per-service and per-device limits to request rate, concurrent requests, request body size, response body size, stream count, and idle duration. Meter actual data transferred in both directions. Track long-lived SSE streams separately from ordinary requests to reserve capacity for normal tool calls. At the limit, explicitly reject new requests or terminate streams that exceed their allocation. Configure numerical limits according to customer workloads; see [Deployment and Operations](Deployment.md) for operational policy.
+| Condition | Status |
+|---|---:|
+| Unrecognized or retired service/path | 404 |
+| Invalid Host | 400 |
+| Disallowed Origin or insufficient authorization | 403 |
+| Missing, expired, or revoked credential | 401 |
+| Unsupported MCP HTTP method | 405 |
+| Request body too large | 413 |
+| Rate or concurrency limit reached | 429 |
+| Upstream redirect, rejected local credential, or transport failure | 502 |
+| Disabled or offline service, or unavailable OAuth provider | 503 |
+| Upstream request timeout | 504 |
 
-## 6. Protocol references
-
-- [MCP Transports (2025-11-25 baseline)](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
-- [Current MCP specification and versions](https://modelcontextprotocol.io/specification/)
-
-Build compatibility tests around the protocol versions supported by the actual MCP clients and servers. Preserve version-specific headers and transport semantics transparently.
+When streaming has begun, transport errors terminate the stream. The client can establish a new session according to the MCP protocol. See [MCP Transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).

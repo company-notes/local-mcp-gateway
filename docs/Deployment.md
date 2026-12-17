@@ -1,63 +1,81 @@
 # Deployment and Operations
 
-The standard deployment uses Cloudflare Remotely-managed Named Tunnels (persistent tunnels configured centrally by the service operator). Each customer device requires one Named Tunnel and one gateway. All registered services share this entry point. See [Project Purpose and Architecture](README.md).
+Deploy Local MCP Gateway once per device. A service operator owns the public domain and tunnel account, while the device administrator maintains local MCP registration and credentials.
 
-## 1. Cloud and device responsibilities
+## 1. Responsibility and provisioning
 
 ```mermaid
 flowchart LR
-    subgraph Control["Service operator"]
-        Provision["Device provisioning management"]
-        API["Cloudflare API<br/>Tunnel / DNS / Ingress"]
-        Auth["Shared OAuth authorization service"]
-        Provision --> API
-        Provision --> Auth
-    end
-    subgraph Device["Customer device"]
-        CF["cloudflared system service"]
-        GW["Persistent Gateway service"]
-        CF -->|HTTP loopback| GW
-    end
-    Provision -->|Secure delivery of device configuration and Tunnel Token| CF
-    Provision -->|Public hostname / issuer / device identity| GW
+    Operator["Service operator"] -->|Scoped API credential| Provider["Cloudflare provisioning"]
+    Provider -->|Public origin + connector token| Device["Customer device"]
+    Admin["Local administrator"] -->|Register and authorize| Device
+    Client["Cloud AI"] -->|HTTPS + service credential| Device
 ```
 
-The service operator owns the Cloudflare account and domain and manages device tunnel creation, maintenance, and revocation through the Cloudflare dashboard, API, or an existing provisioning system. The gateway executable consumes the resulting public URL; it requires no Cloudflare management credentials. Each customer device receives only its own Tunnel Token and gateway configuration. The Cloudflare management API token, used to create and configure cloud resources, remains in the operator's secret store.
+Follow [Quick Start](QuickStart.md) for installation and [Cloudflare Provisioning](CloudflareProvisioning.md) for the standard tunnel workflow. For OAuth-enabled deployments, configure the external authorization server according to [Security](Security.md#3-external-oauth-integration). Treat the public origin and registry as the device's durable identity.
 
-## 2. One-time preparation and provisioning
+## 2. Native runtime and storage
 
-Use the bundled [Cloudflare Provisioning provider](CloudflareProvisioning.md) to create the device's persistent public hostname, Named Tunnel, DNS record and connector configuration. It discovers the account and zone from the configured domain and retains a durable device profile. The operator's Cloudflare API token remains outside the gateway runtime.
+The gateway data plane and the tunnel connector have independent background registrations. The local browser management process controls configuration and gateway startup.
 
-## 3. Standard new-device workflow
-
-1. Install the gateway and provision the device in its management page using the bundled [Cloudflare Provisioning provider](CloudflareProvisioning.md), the operator's restricted API token and existing DNS zone. Retain its profile for stable URL recovery.
-2. The provider installs the connector and returns the public HTTPS origin and data port; the management application configures and starts the gateway. Follow [Quick Start](QuickStart.md) for MCP registration.
-3. Verify the connector is online, HTTPS resolves correctly, and an authorized MCP request succeeds while an unauthorized request is rejected.
-4. Deliver the stable MCP URL and applicable authorization method. Subsequent service additions share the existing hostname and tunnel.
-
-## 4. Long-term operation and device revocation
-
-| Operation | Standard handling |
+| Platform | Background service mechanism |
 |---|---|
-| Device restart or network change | cloudflared reconnects automatically; the gateway restores its registry |
-| Local service port change | Update the registry and preserve the remote URL |
-| Temporary offline period | Retain device records, DNS, tunnel, and service registrations |
-| Token exposure or scheduled rotation | Follow the [official Tunnel Token documentation](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/) to rotate and redeploy the token and verify that old connections have been revoked |
-| Device reinstallation | Authenticate the customer, recover the original device record and configuration, and reissue required credentials |
-| Customer termination or device retirement | Disable remote access, revoke MCP grants and credentials, terminate old connectors, and delete unused DNS records and tunnels |
+| Windows | Per-user scheduled logon task; windowless gateway and connector executables. The installer adds management launch shortcuts. |
+| Linux | systemd user service; enable user lingering for operation outside a login session. |
+| macOS | LaunchAgent in the user's GUI session. |
 
-Back up, restore, and delete configurations and logs according to customer security policy. Registry backups exclude plaintext secrets.
+The connector keeps the tunnel connected and the gateway forwards authorized requests. On Windows, the connector launcher owns cloudflared using a Job Object (an OS mechanism for managing child processes), so stopping its task also stops the connector. The Windows installer stops and resumes bundled connectors during an upgrade; durable provider identity and private registry data are preserved.
 
-## 5. Cost and capacity
+Default private data directory:
 
-The project's economic objective is to control the marginal cost and maintenance effort of existing services. Cloudflare Named Tunnel provides transport, stable URLs, HTTPS, and reconnection. Using it eliminates the need to operate a custom relay, WebSocket lane pool, backpressure (flow-control mechanisms), and continuously running Durable Objects (Cloudflare stateful compute components).
+| Platform | Directory |
+|---|---|
+| Windows | `%LOCALAPPDATA%/LocalMCPGateway` |
+| Linux / macOS | `~/.local/share/local-mcp-gateway` |
 
-Each device consumes one tunnel; capacity depends on the number of provisioned devices, rather than the number of local MCP servers. Adding an MCP server consumes no additional Cloudflare tunnel capacity. The [official Tunnels for Platforms pricing documentation](https://developers.cloudflare.com/tunnel/features/tunnels-for-platforms/) is the authoritative source for capacity and pricing. It currently specifies 1,000 included tunnels per account, with additional capacity priced at USD 4.50 per tunnel per month. Existing tunnels, including those for offline devices, count toward capacity. Expand capacity or remove retired tunnels when approaching the limit.
+| Path within the data directory | Purpose |
+|---|---|
+| `config.json` | Canonical public origin, data port, gateway limits and optional OAuth configuration |
+| `registry.sqlite3` | Durable service records, credential hashes and expirations |
+| `gateway.log` | Gateway operational log |
+| `management.log` | Local control-plane log |
+| `providers/cloudflare/Device.json` | Persistent Cloudflare device identity |
+| `providers/cloudflare/Connector.token` | Private device connector credential |
+| `providers/cloudflare/Connector.log` | Connector diagnostics; path shown in management |
 
-Keeping provisioned devices connected for months does not incur the duration charges associated with operating custom Durable Objects. Other Cloudflare services, authorization infrastructure, logging, domain registration, and applicable terms still contribute to deployment cost. Verify capacity using official pricing and actual billing; free tunnel capacity does not imply unlimited traffic or free ancillary services.
+Gateway and management logs use rotation (2,000,000 bytes per file, three backups); the Windows connector uses the same logging mechanism. Linux/macOS connector logging uses cloudflared's native log file. Follow [Security](Security.md) for credential and log handling.
 
-Resource limits follow the [HTTP proxy contract](Gateway.md). Deployment settings account for ordinary MCP request volume and larger responses, such as screenshots and Base64-encoded data. Start with conservative, configurable device and service quotas and tune them using observations. Monitor request rate, concurrent streams, data transfer, error rate, latency, and device availability.
+## 3. Delivery verification
 
-## 6. Replacing the transport layer
+Before handing over a device:
 
-The gateway exposes a standard HTTP endpoint and uses the configured public URL as its authorization resource identity. A future switch to FastFileLink (FFL, an existing file-sharing project) Web Tunnel, a self-managed reverse proxy, or another mature transport can preserve the gateway's HTTP interface, public URL, and security contracts. See the FFL implementation in [nuwainfo/ffl / bases/tunnels/Web.py](https://github.com/nuwainfo/ffl/blob/main/bases/tunnels/Web.py). The standard deployment requires only cloudflared for tunneling. Validate routing, TLS, OAuth, and streaming compatibility before replacing the transport.
+1. Verify that the intended native background services start and release their listening ports when stopped.
+2. Confirm that the expected public hostname resolves, HTTPS validates, and the connector is connected. Use the canonical public MCP URL from the registry.
+3. Verify a harmless authorized MCP tool call, and verify rejection of an unauthorized request.
+4. Configure the real cloud AI client, discover its MCP tools, and invoke the intended harmless capability. Record the client and protocol version.
+5. Verify restart recovery, access revocation, and the business service's local operation-safety controls.
+
+The [acceptance procedures](Implementation.md#4-deployment-acceptance) define how to test these requirements.
+
+## 4. Operation and retirement
+
+| Situation | Standard action |
+|---|---|
+| Device restart or network change | Connector reconnects and the gateway restores its registry; verify the same public URL. |
+| Local MCP port or display name changes | Edit the existing registration and keep its stable identity. |
+| Temporary offline period | Retain the profile, registry, DNS and tunnel. |
+| Static MCP token rotation | Issue a replacement and update authorized clients. |
+| Connector credential rotation | Follow [Cloudflare Tunnel token rotation](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/), redeploy the connector credential and verify old connections are revoked. |
+| Device upgrade or reinstallation | Recover the original private data and device profile; securely restore or reissue required credentials. |
+| Emergency isolation | Stop the gateway and revoke the device tunnel; use local business-service recovery controls for completed operations. |
+| Device retirement | Disable access, revoke static and OAuth grants, stop connectors, and remove that device's DNS and tunnel resources through the operator account. |
+
+Back up the private registry, configuration, and identity profiles under customer security policy. Keep plaintext credential material in a separately protected secret store. Retain only the operational data required by the deployment.
+
+## 5. Capacity and cost
+
+One tunnel per device allows all of its registered MCPs to share the same public origin. Plan capacity according to provisioned devices, including offline devices with retained tunnel resources. Refer to Cloudflare's [Tunnels for Platforms](https://developers.cloudflare.com/tunnel/features/tunnels-for-platforms/) for current account limits and pricing, and review actual billing and ancillary service costs.
+
+Monitor request rate, concurrency, stream duration, error rate, latency, and device availability. The [gateway resource policy](Gateway.md#4-resource-limits) defines local limits independently of tunnel capacity. Validate response sizes, including screenshots and other encoded data, for customer workloads.
+
+For another transport, implement the [Tunnel Provider contract](TunnelProviders.md) and validate its HTTPS identity, routing, and streaming compatibility.
