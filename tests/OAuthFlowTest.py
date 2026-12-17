@@ -76,8 +76,10 @@ class OAuthFlowTest(GatewayTestBase):
         with self.request('desktop', 'oauth-other') as response:
             self.assertEqual(response.status_code, 403, 'Token for another resource is rejected')
 
+        payload = {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call',
+                   'params': {'name': 'identify', 'arguments': {}}}
         for token in ('oauth-no-scope', 'oauth-read-only'):
-            with self.request('desktop', token) as response:
+            with self.request('desktop', token, payload=payload) as response:
                 self.assertEqual(response.status_code, 403, 'An OAuth grant without invocation scope must be rejected')
 
         self.assertEqual(self.callTool('desktop', 'oauth-desktop'), 'desktop', 'Authorized token reaches the MCP')
