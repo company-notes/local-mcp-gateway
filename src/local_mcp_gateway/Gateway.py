@@ -74,6 +74,9 @@ class Gateway:
                     raise web.HTTPUnauthorized(headers={'WWW-Authenticate': self._authorization.challenge(service)})
                 if decision == AccessDecision.FORBIDDEN:
                     raise web.HTTPForbidden()
+                if decision == AccessDecision.INSUFFICIENT_SCOPE:
+                    raise web.HTTPForbidden(headers={'WWW-Authenticate': self._authorization.challenge(
+                        service, insufficientScope=True)})
                 if decision == AccessDecision.UNAVAILABLE:
                     raise web.HTTPServiceUnavailable(text='Authorization service is unavailable')
 

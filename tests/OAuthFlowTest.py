@@ -65,11 +65,14 @@ class OAuthFlowTest(GatewayTestBase):
             self.assertEqual(response.status_code, 401, 'OAuth challenge is required')
             self.assertIn(self.publicURL + metadataPath, response.headers['WWW-Authenticate'],
                           'Challenge identifies resource metadata')
+            self.assertIn('scope="mcp:invoke"', response.headers['WWW-Authenticate'],
+                          'Challenge identifies the invocation scope')
 
         with requests.get(self.baseURL + metadataPath, headers={'Host': self.HOST}, timeout=5) as response:
             self.assertEqual(response.status_code, 200, 'Resource metadata is discoverable')
             self.assertEqual(response.json()['resource'], entry['public_url'], 'Metadata binds the exact resource')
             self.assertEqual(response.json()['authorization_servers'], [self.issuer], 'Metadata advertises the issuer')
+            self.assertEqual(response.json()['scopes_supported'], ['mcp:invoke'], 'Metadata advertises invocation scope')
 
         with self.request('desktop', 'oauth-inactive') as response:
             self.assertEqual(response.status_code, 401, 'Inactive OAuth token is rejected')
@@ -81,6 +84,8 @@ class OAuthFlowTest(GatewayTestBase):
         for token in ('oauth-no-scope', 'oauth-read-only'):
             with self.request('desktop', token, payload=payload) as response:
                 self.assertEqual(response.status_code, 403, 'An OAuth grant without invocation scope must be rejected')
+                self.assertIn('error="insufficient_scope"', response.headers['WWW-Authenticate'],
+                              'The client receives a scope challenge')
 
         self.assertEqual(self.callTool('desktop', 'oauth-desktop'), 'desktop', 'Authorized token reaches the MCP')
         self._stopProcess(self._provider)

@@ -14,9 +14,12 @@ class AccessDecision(IntEnum):
     UNAUTHENTICATED = 2
     FORBIDDEN = 3
     UNAVAILABLE = 4
+    INSUFFICIENT_SCOPE = 5
 
 
 class Authorization:
+    _REQUIRED_SCOPE = 'mcp:invoke'
+
     def __init__(self, settings, registry):
         self._settings = settings
         self._registry = registry
@@ -25,15 +28,21 @@ class Authorization:
     def metadataPath(self, service):
         return f'/.well-known/oauth-protected-resource/{service.name}/mcp'
 
-    def challenge(self, service):
+    def challenge(self, service, insufficientScope=False):
         if not service.oauthEnabled:
             return 'Bearer'
 
-        return f'Bearer resource_metadata="{self._settings.publicURL}{self.metadataPath(service)}"'
+        challenge = (f'Bearer resource_metadata="{self._settings.publicURL}{self.metadataPath(service)}", '
+                     f'scope="{self._REQUIRED_SCOPE}"')
+        if insufficientScope:
+            challenge += ', error="insufficient_scope"'
+
+        return challenge
 
     def metadata(self, service):
         return {'resource': self._settings.resourceURL(service.name),
                 'authorization_servers': [self._settings.oauthIssuer],
+                'scopes_supported': [self._REQUIRED_SCOPE],
                 'bearer_methods_supported': ['header']}
 
     async def _introspect(self, session, service, token):
@@ -67,6 +76,10 @@ class Authorization:
         resource = settings.resourceURL(service.name)
         if audience != resource and audience != [resource]:
             return AccessDecision.FORBIDDEN
+
+        scope = data.get('scope')
+        if not isinstance(scope, str) or self._REQUIRED_SCOPE not in scope.split():
+            return AccessDecision.INSUFFICIENT_SCOPE
 
         return AccessDecision.ALLOWED
 
