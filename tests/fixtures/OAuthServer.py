@@ -24,12 +24,20 @@ class OAuthServer:
             raise web.HTTPUnauthorized()
 
         form = await request.post()
-        service = {'oauth-desktop': 'desktop', 'oauth-other': 'other'}.get(form.get('token'))
-        if service is None:
+        grant = {'oauth-desktop': ('desktop', 'mcp:invoke'),
+                 'oauth-other': ('other', 'mcp:invoke'),
+                 'oauth-no-scope': ('desktop', None),
+                 'oauth-read-only': ('desktop', 'mcp:read')}.get(form.get('token'))
+        if grant is None:
             return web.json_response({'active': False})
 
-        return web.json_response({'active': True, 'sub': 'test-user', 'iss': self._issuer,
-                                  'aud': f'{self._publicURL}/{service}/mcp', 'exp': int(time.time()) + 60})
+        service, scope = grant
+        response = {'active': True, 'sub': 'test-user', 'iss': self._issuer,
+                    'aud': f'{self._publicURL}/{service}/mcp', 'exp': int(time.time()) + 60}
+        if scope is not None:
+            response['scope'] = scope
+
+        return web.json_response(response)
 
     def run(self, port, certificate, key):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
