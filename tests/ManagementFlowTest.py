@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
-import sys
 
 from tests.ManagementTestBase import ManagementBrowserTestBase
 
@@ -23,7 +22,7 @@ class ManagementFlowTest(ManagementBrowserTestBase):
         systemToken = self.page.issueToken('system')
         self.page.click('closeToken')
 
-        installedService = sys.platform == 'win32' and os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
+        installedService = os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
         if installedService:
             self.addCleanup(self.cli, 'service', 'uninstall')
             self.page.click('installService')

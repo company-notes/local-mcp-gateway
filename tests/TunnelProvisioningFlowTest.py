@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -45,7 +44,7 @@ class TunnelProvisioningFlowTest(ManagementBrowserTestBase):
         endpoint = self.startSDKMCP('system')
         self.page.open(self.managementURL, self.key)
 
-        installedService = sys.platform == 'win32' and os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
+        installedService = os.environ.get('LOCAL_MCP_GATEWAY_TEST_SERVICE') == '1'
         if installedService:
             self.addCleanup(self.cli, 'service', 'uninstall')
 
