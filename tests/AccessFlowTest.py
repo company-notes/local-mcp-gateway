@@ -31,14 +31,25 @@ class AccessFlowTest(GatewayTestBase):
             self.assertEqual(response.status_code, 404, 'Retired service is no longer routed')
 
     def testProtectLocalBoundary(self):
-        """An administrator can only publish loopback endpoints, with a trusted public origin."""
+        """An administrator can only publish loopback endpoints, reachable only through the public host."""
         self.cli('register', 'invalid', 'http://example.com:3000/mcp', expected=1)
         endpoint = self.startMCP('desktop')
         entry, token = self.register('desktop', endpoint)
         self.startGateway()
 
-        with self.request('desktop', token, headers={'Origin': 'https://untrusted.example'}) as response:
-            self.assertEqual(response.status_code, 403, 'Untrusted origins are rejected')
         with self.request('desktop', token, headers={'Host': 'untrusted.example'}) as response:
             self.assertEqual(response.status_code, 400, 'Unexpected public host is rejected')
         self.assertEqual(self.callTool('desktop', token), 'desktop', 'Valid requests remain usable')
+
+    def testCloudClientSendsItsOwnOrigin(self):
+        """A cloud AI connector that sends its own web Origin reaches a protected loopback MCP with its token."""
+        endpoint = self.startSDKMCP('system')
+        entry, token = self.register('system', endpoint)
+        self.startGateway()
+        clientOrigin = {'Origin': 'https://assistant.example'}
+
+        with self.request('system', headers=clientOrigin) as response:
+            self.assertEqual(response.status_code, 401, 'An origin never replaces the credential')
+
+        self.assertEqual(self.callSDKTool('system', token, clientOrigin), 'system',
+                         'The token authorizes the call and the loopback MCP never sees the external origin')

@@ -31,12 +31,10 @@ class Gateway:
         await self._session.close()
 
     def _validateRequest(self, request):
+        # Remote clients authenticate with explicit bearer credentials, never cookies, so a cloud AI connector's
+        # own web Origin is not a cross-site request; access depends on the credential, not the Origin.
         if request.host.lower() != self._settings.publicHost:
             raise web.HTTPBadRequest(text='Invalid Host')
-
-        origins = request.headers.getall('Origin', [])
-        if origins and origins != [self._settings.publicURL]:
-            raise web.HTTPForbidden(text='Invalid Origin')
 
     def _findService(self, request, metadata=False):
         self._validateRequest(request)

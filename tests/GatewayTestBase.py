@@ -164,8 +164,8 @@ class GatewayTestBase(unittest.TestCase):
         self._waitHTTP(endpoint, process, logPath)
         return endpoint
 
-    async def _callSDKTool(self, name, token):
-        headers = {'Host': self.HOST, 'Authorization': f'Bearer {token}'}
+    async def _callSDKTool(self, name, token, extraHeaders):
+        headers = {'Host': self.HOST, 'Authorization': f'Bearer {token}', **extraHeaders}
         async with httpx.AsyncClient(headers=headers, timeout=10, trust_env=False) as client:
             async with streamable_http_client(f'{self.baseURL}/{name}/mcp', http_client=client) as (reader, writer, _sessionID):
                 async with ClientSession(reader, writer) as session:
@@ -174,8 +174,8 @@ class GatewayTestBase(unittest.TestCase):
                     self.assertFalse(result.isError, 'MCP SDK tool call should succeed')
                     return result.content[0].text
 
-    def callSDKTool(self, name, token):
-        return asyncio.run(self._callSDKTool(name, token))
+    def callSDKTool(self, name, token, headers=None):
+        return asyncio.run(self._callSDKTool(name, token, headers or {}))
 
     def releaseStream(self, endpoint):
         response = requests.post(endpoint.removesuffix('/mcp/') + '/release', timeout=5)

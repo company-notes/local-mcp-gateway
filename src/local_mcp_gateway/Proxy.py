@@ -29,8 +29,9 @@ class Proxy:
         self._logger = Logging.getLogger(__name__)
 
     def _requestHeaders(self, request, service):
+        # Host and Origin describe the public side; a loopback MCP that checks them must see a local request.
         headers = self._filterHeaders(request.headers,
-                                      {'host', 'authorization', 'cookie', 'content-length', 'forwarded',
+                                      {'host', 'origin', 'authorization', 'cookie', 'content-length', 'forwarded',
                                        'x-real-ip', 'x-original-url', 'x-rewrite-url', 'accept-encoding'})
         headers['Accept-Encoding'] = 'identity'
 

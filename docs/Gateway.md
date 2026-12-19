@@ -77,7 +77,7 @@ Limits are enforced locally regardless of the chosen tunnel. Response bytes are 
 |---|---:|
 | Unrecognized or retired service/path | 404 |
 | Invalid Host | 400 |
-| Disallowed Origin or insufficient authorization | 403 |
+| Insufficient authorization | 403 |
 | Missing, expired, or revoked credential | 401 |
 | Unsupported MCP HTTP method | 405 |
 | Request body too large | 413 |
