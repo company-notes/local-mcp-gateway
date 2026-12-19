@@ -125,6 +125,10 @@ jobs:
             if (Test-Path (Join-Path $installDir 'providers/Cloudflare/cloudflared.exe')) { throw 'Bundled connector remains' }
             if (Test-Path (Join-Path ([Environment]::GetFolderPath('Startup')) 'Local MCP Gateway.lnk')) { throw 'Management startup shortcut remains' }
           }
+      - name: Windows upgrade scenario
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/TestUpgrade.ps1 -Setup dist/mcp-gateway-setup.exe -InstallDirectory (Join-Path $env:RUNNER_TEMP 'Upgraded Gateway')
       - uses: actions/upload-artifact@v4
         with:
           name: mcp-gateway-${{ matrix.os }}

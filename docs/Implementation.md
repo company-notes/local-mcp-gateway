@@ -100,7 +100,7 @@ Use the intended cloud AI client and a harmless test MCP. Establish the [deploym
 | MCP forwarding | Initialization, tool discovery and invocation, session handling, JSON/SSE, failure and cancellation |
 | Security | Bearer rotation and revocation, resource and scope isolation, Host/Origin checks, separate management boundary |
 | Browser | Configure and publish services in real Chrome, language preference, credential copy actions, edits and retirement |
-| Runtime | Source and packaged/installed scenarios on supported platforms, native service start/stop, upgrade preservation |
+| Runtime | Source and packaged/installed scenarios on supported platforms, native service start/stop, upgrade preservation (`scripts/TestUpgrade.ps1` on Windows: the running background service survives an in-place upgrade on one complete runtime) |
 | Real deployment | Dedicated Cloudflare HTTPS, reconnection, actual target AI and optional OAuth provider acceptance |
 | Operation | Device recovery/retirement, resource usage and long-running reliability, customer access controls |
 

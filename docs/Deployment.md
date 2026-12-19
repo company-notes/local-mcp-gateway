@@ -24,7 +24,7 @@ The gateway data plane and the tunnel connector have independent background regi
 | Linux | systemd user service; enable user lingering for operation outside a login session. |
 | macOS | LaunchAgent in the user's GUI session. |
 
-The connector keeps the tunnel connected and the gateway forwards authorized requests. On Windows, the connector launcher owns cloudflared using a Job Object (an OS mechanism for managing child processes), so stopping its task also stops the connector. The Windows installer stops and resumes bundled connectors during an upgrade; durable provider identity and private registry data are preserved.
+The connector keeps the tunnel connected and the gateway forwards authorized requests. On Windows, the connector launcher owns cloudflared using a Job Object (an OS mechanism for managing child processes), so stopping its task also stops the connector. The Windows installer stops and resumes bundled connectors during an upgrade, waits until no process runs from the installation directory before replacing the runtime, and aborts rather than leave files of two versions mixed. A background service that was installed before the upgrade is installed again from the new runtime and started; durable provider identity and private registry data are preserved.
 
 Default private data directory:
 
