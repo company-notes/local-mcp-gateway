@@ -33,14 +33,14 @@ class UpgradeScenario {
         }
     }
 
-    [void] Gateway([string[]] $arguments) {
+    [void] InvokeGateway([string[]] $arguments) {
         & (Join-Path $this.InstallDirectory 'mcp-gateway.exe') @arguments | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "Gateway command failed: $($arguments -join ' ')"
         }
     }
 
-    [bool] Listening() {
+    [bool] IsListening() {
         $client = [Net.Sockets.TcpClient]::new()
         try {
             return $client.ConnectAsync('127.0.0.1', $this.Port).Wait(250) -and $client.Connected
@@ -53,7 +53,7 @@ class UpgradeScenario {
 
     [void] WaitListening([string] $message) {
         $deadline = (Get-Date).AddSeconds(30)
-        while (-not $this.Listening()) {
+        while (-not $this.IsListening()) {
             if ((Get-Date) -ge $deadline) {
                 throw $message
             }
@@ -77,8 +77,8 @@ class UpgradeScenario {
 
         try {
             $this.RunSetup()
-            $this.Gateway(@('configure', '--public-url', 'https://gateway.example.test', '--port', "$($this.Port)"))
-            $this.Gateway(@('service', 'install'))
+            $this.InvokeGateway(@('configure', '--public-url', 'https://gateway.example.test', '--port', "$($this.Port)"))
+            $this.InvokeGateway(@('service', 'install'))
             $this.WaitListening('The background service did not start before the upgrade')
 
             $this.RunSetup()
@@ -94,10 +94,12 @@ class UpgradeScenario {
                 }
             }
 
-            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $this.DataDirectory
+            if (Test-Path $this.DataDirectory) {
+                Remove-Item -Recurse -Force $this.DataDirectory
+            }
         }
 
-        if ($this.Listening()) {
+        if ($this.IsListening()) {
             throw 'The background service still runs after uninstall'
         }
     }
