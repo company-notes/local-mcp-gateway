@@ -189,6 +189,16 @@ class ManagementServer:
         self._management.registry.unregister(request.match_info['name'])
         return web.json_response(self._management.describe())
 
+    async def _publishRoute(self, request):
+        data = await request.json()
+        self._management.publishRoute(request.match_info['name'], data.get('path', ''),
+                                      data.get('upstreamPath') or None, data.get('requestsPerMinute'))
+        return web.json_response(self._management.describe())
+
+    async def _unpublishRoute(self, request):
+        self._management.unpublishRoute(request.match_info['name'], request.query.get('path', ''))
+        return web.json_response(self._management.describe())
+
     async def _issueToken(self, request):
         data = await request.json()
         token = self._management.registry.issueToken(request.match_info['name'], data.get('days', 90))
@@ -224,6 +234,8 @@ class ManagementServer:
         app.router.add_post('/api/services', self._register)
         app.router.add_patch('/api/services/{name}', self._update)
         app.router.add_delete('/api/services/{name}', self._unregister)
+        app.router.add_put('/api/services/{name}/public-routes', self._publishRoute)
+        app.router.add_delete('/api/services/{name}/public-routes', self._unpublishRoute)
         app.router.add_post('/api/services/{name}/token', self._issueToken)
         app.router.add_delete('/api/services/{name}/token', self._revokeToken)
         app.router.add_put('/api/background-service', self._installService)

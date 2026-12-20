@@ -3,6 +3,7 @@ import json
 import os
 
 from tests.ManagementTestBase import ManagementBrowserTestBase
+from tests.fixtures.MCPServer import MCPServer
 
 
 class ManagementFlowTest(ManagementBrowserTestBase):
@@ -59,6 +60,30 @@ class ManagementFlowTest(ManagementBrowserTestBase):
             self.page.confirm()
             self.page.waitForText('gatewayStatus', 'Background service not installed')
             self.assertGatewayStopped()
+
+    def testPublishAPIPathForHookWithoutCredential(self):
+        """A user publishes one API path of a registered service for a hook that holds no credential."""
+        endpoint = self.startMCP('desktop', upstreamToken='local-desktop-secret')
+        self.page.open(self.managementURL, self.key)
+        self.page.configure(self.publicURL, self.port)
+        self.page.register('desktop', endpoint, str(self.directory / 'desktop.token'))
+        self.startGateway()
+
+        self.page.publishPath('desktop', 'v1/signal', '/api/signal', 30)
+        publicURL = self.publicURL + '/desktop/v1/signal'
+        self.page.waitForText('services', publicURL)
+        self.assertEqual(json.loads(self.cli('list'))[0]['public_routes'],
+                         [{'path': 'v1/signal', 'public_url': publicURL, 'upstream_path': '/api/signal',
+                           'requests_per_minute': 30}], 'The browser and CLI share published paths')
+
+        with self.requestPublic('desktop', 'v1/signal') as response:
+            self.assertEqual(response.json()['signal'], MCPServer.SIGNAL,
+                             'The hook reaches the service without a credential')
+
+        self.page.routeAction('desktop', 'v1/signal', 'Unpublish', confirm=True)
+        self.page.waitForText('notice', 'Changes saved.')
+        with self.requestPublic('desktop', 'v1/signal') as response:
+            self.assertEqual(response.status_code, 404, 'The browser closes the published path')
 
     def testUnicodeDisplayNameAndHeaderConfiguration(self):
         """A user registers a Chinese name, copies connection details and renames the service."""

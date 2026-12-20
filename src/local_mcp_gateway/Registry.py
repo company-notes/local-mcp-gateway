@@ -26,15 +26,35 @@ class Service:
     tokenExpiry: int | None
     displayName: str
 
-    def describe(self, settings):
+    def describe(self, settings, routes):
         return {'service_id': self.serviceID, 'name': self.name, 'display_name': self.displayName,
                 'public_url': settings.resourceURL(self.name),
                 'upstream_endpoint': self.endpoint, 'enabled': bool(self.enabled),
-                'oauth_enabled': bool(self.oauthEnabled)}
+                'oauth_enabled': bool(self.oauthEnabled),
+                'public_routes': [route.describe(settings, self) for route in routes]}
+
+
+@dataclass(frozen=True)
+class PublicRoute:
+    """A path of the service's own API that the gateway forwards without its credential or authorization."""
+
+    serviceID: str
+    path: str
+    upstreamPath: str
+    requestsPerMinute: int | None
+
+    def describe(self, settings, service):
+        return {'path': self.path, 'public_url': settings.routeURL(service.name, self.path),
+                'upstream_path': self.upstreamPath, 'requests_per_minute': self.requestsPerMinute}
+
+    def upstreamURL(self, service):
+        endpoint = urlsplit(service.endpoint)
+        return f'{endpoint.scheme}://{endpoint.netloc}{self.upstreamPath}'
 
 
 class Registry:
     _NAME = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?')
+    _RELATIVE_PATH = re.compile(r'[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*')
     TOKEN_PREFIX = 'lmg_'
 
     @classmethod
@@ -60,6 +80,26 @@ class Registry:
             raise ValueError('Upstream must be an explicit loopback HTTP URL with a port and path')
 
     @classmethod
+    def _isRelativePath(cls, path):
+        return bool(cls._RELATIVE_PATH.fullmatch(path)) and not {'.', '..'} & set(path.split('/'))
+
+    @classmethod
+    def validateRoutePath(cls, path):
+        if not isinstance(path, str) or not cls._isRelativePath(path) or path == 'mcp':
+            raise ValueError('Public path must be URL path segments, such as api/signal, other than mcp')
+
+    @classmethod
+    def validateUpstreamPath(cls, upstreamPath):
+        if (not isinstance(upstreamPath, str) or not upstreamPath.startswith('/') or
+                not cls._isRelativePath(upstreamPath[1:].removesuffix('/'))):
+            raise ValueError('Upstream path must be an absolute URL path, such as /api/signal')
+
+    @classmethod
+    def validateRequestsPerMinute(cls, requestsPerMinute):
+        if requestsPerMinute is not None and (type(requestsPerMinute) is not int or requestsPerMinute < 1):
+            raise ValueError('Requests per minute must be a positive whole number')
+
+    @classmethod
     def digest(cls, token):
         return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
@@ -71,6 +111,11 @@ class Registry:
                 serviceID TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, endpoint TEXT NOT NULL,
                 enabled INTEGER NOT NULL, retired INTEGER NOT NULL, oauthEnabled INTEGER NOT NULL,
                 upstreamSecretFile TEXT, tokenHash TEXT, tokenExpiry INTEGER, displayName TEXT NOT NULL
+            )''')
+
+            connection.execute('''CREATE TABLE IF NOT EXISTS publicRoutes (
+                serviceID TEXT NOT NULL, path TEXT NOT NULL, upstreamPath TEXT NOT NULL, requestsPerMinute INTEGER,
+                PRIMARY KEY (serviceID, path)
             )''')
 
             columns = {row['name'] for row in connection.execute('PRAGMA table_info(services)')}
@@ -169,6 +214,48 @@ class Registry:
                                (endpoint, secretPath, label if label is not None else service.displayName, name))
             return self._require(connection, name)
 
+    def publishRoute(self, name, path, upstreamPath=None, requestsPerMinute=None):
+        """Publish a path of the service's API, or change where an already published path leads."""
+        self.validateRoutePath(path)
+        upstreamPath = upstreamPath or '/' + path
+        self.validateUpstreamPath(upstreamPath)
+        self.validateRequestsPerMinute(requestsPerMinute)
+
+        with self._connect() as connection:
+            connection.execute('BEGIN IMMEDIATE')
+            service = self._require(connection, name)
+            connection.execute('''INSERT INTO publicRoutes (serviceID, path, upstreamPath, requestsPerMinute)
+                                  VALUES (?, ?, ?, ?) ON CONFLICT (serviceID, path) DO UPDATE SET
+                                  upstreamPath = excluded.upstreamPath,
+                                  requestsPerMinute = excluded.requestsPerMinute''',
+                               (service.serviceID, path, upstreamPath, requestsPerMinute))
+            return service
+
+    def unpublishRoute(self, name, path):
+        with self._connect() as connection:
+            connection.execute('BEGIN IMMEDIATE')
+            service = self._require(connection, name)
+            removed = connection.execute('DELETE FROM publicRoutes WHERE serviceID = ? AND path = ?',
+                                         (service.serviceID, path)).rowcount
+            if not removed:
+                raise ValueError('Path is not published')
+
+            return service
+
+    def findRoute(self, service, path):
+        with self._connect() as connection:
+            row = connection.execute('SELECT * FROM publicRoutes WHERE serviceID = ? AND path = ?',
+                                     (service.serviceID, path)).fetchone()
+
+        return PublicRoute(**dict(row)) if row is not None else None
+
+    def listRoutes(self, service):
+        with self._connect() as connection:
+            rows = connection.execute('SELECT * FROM publicRoutes WHERE serviceID = ? ORDER BY path',
+                                      (service.serviceID,)).fetchall()
+
+        return [PublicRoute(**dict(row)) for row in rows]
+
     def setEnabled(self, name, enabled):
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
@@ -178,9 +265,10 @@ class Registry:
     def unregister(self, name):
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
-            self._require(connection, name)
+            service = self._require(connection, name)
             connection.execute('''UPDATE services SET retired = 1, enabled = 0, tokenHash = NULL,
                                   tokenExpiry = NULL WHERE name = ?''', (name,))
+            connection.execute('DELETE FROM publicRoutes WHERE serviceID = ?', (service.serviceID,))
 
     def issueToken(self, name, days):
         if not 1 <= days <= 365:

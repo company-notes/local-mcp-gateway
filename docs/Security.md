@@ -21,7 +21,7 @@ flowchart LR
 | Management key | Local browser authenticates management API calls. |
 | Upstream bearer credential | Gateway authenticates to a local MCP server that requires its own token. |
 
-Credentials belong to separate trust boundaries. The gateway consumes the remote Authorization header and constructs the upstream credential from the configured local file. Public URLs and service identifiers are routing information, not credentials. Keep management and upstream secrets on the device, and operator credentials in an appropriate secret store. See [Cloudflare Provisioning](CloudflareProvisioning.md) for provider credential handling.
+Credentials belong to separate trust boundaries. The gateway consumes the remote Authorization header and constructs the upstream credential from the configured local file. A [published API path](Gateway.md#6-published-api-paths) is the exception: the gateway forwards it without authorization and without the upstream credential, so the service owns the access control of each path it asks to publish. Public URLs and service identifiers are routing information, not credentials. Keep management and upstream secrets on the device, and operator credentials in an appropriate secret store. See [Cloudflare Provisioning](CloudflareProvisioning.md) for provider credential handling.
 
 ## 2. Service bearer tokens
 

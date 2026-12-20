@@ -35,12 +35,13 @@ The public URL follows `https://<device-hostname>/<url-slug>/mcp`. The device ho
 | Enabled | Controls whether authorized remote requests can be forwarded |
 | Authorization | Service bearer credential and optional OAuth setting |
 | Upstream credential | Reference to a private credential file for the local MCP server |
+| Published paths | Optional paths of the service's own API that callers reach without the gateway credential; see [Published API paths](#6-published-api-paths) |
 
 The registry allocates a random permanent slug when the administrator leaves it empty. The system reserves `health`, `oauth`, and `admin`. A retired service retains its slug reservation to protect existing authorization grants from reassignment.
 
 Renaming a service or changing its upstream port preserves its service ID, slug, and remote credential. Identical registration with an explicit slug is idempotent; use the update operation for changes. A temporarily offline service retains its registration.
 
-The registration and list commands expose the keys `service_id`, `name` (slug), `display_name`, `public_url`, `upstream_endpoint`, `enabled`, and `oauth_enabled`. SQLite transactions coordinate updates by the browser and CLI. The gateway resolves each incoming request against the current registry.
+The registration and list commands expose the keys `service_id`, `name` (slug), `display_name`, `public_url`, `upstream_endpoint`, `enabled`, `oauth_enabled`, and `public_routes`; each published path lists `path`, `public_url`, `upstream_path`, and `requests_per_minute`. SQLite transactions coordinate updates by the browser and CLI. The gateway resolves each incoming request against the current registry.
 
 ## 3. HTTP transport
 
@@ -68,6 +69,7 @@ The limits protect a device against excessive work and maintain capacity for ord
 | Concurrent requests per service | 4 | `ResourceLimits` policy |
 | Concurrent GET streams per service | 2 | `ResourceLimits` policy |
 | Requests per service per minute | 120 | `ResourceLimits` policy |
+| Requests per published path per minute | None | `--requests-per-minute` when publishing the path |
 
 Limits are enforced locally regardless of the chosen tunnel. Response bytes are counted during forwarding. An oversized response whose headers have already been sent is terminated. Tune workloads and evaluate longer streams through [deployment acceptance](Implementation.md#4-deployment-acceptance).
 
@@ -75,10 +77,10 @@ Limits are enforced locally regardless of the chosen tunnel. Response bytes are 
 
 | Condition | Status |
 |---|---:|
-| Unrecognized or retired service/path | 404 |
+| Unrecognized or retired service, or a path that is not published | 404 |
 | Invalid Host | 400 |
 | Insufficient authorization | 403 |
-| Missing, expired, or revoked credential | 401 |
+| Missing, expired, or revoked credential, or a published path's own rejection | 401 |
 | Unsupported MCP HTTP method | 405 |
 | Request body too large | 413 |
 | Rate or concurrency limit reached | 429 |
@@ -87,3 +89,19 @@ Limits are enforced locally regardless of the chosen tunnel. Response bytes are 
 | Upstream request timeout | 504 |
 
 When streaming has begun, transport errors terminate the stream. The client can establish a new session according to the MCP protocol. See [MCP Transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+
+## 6. Published API paths
+
+A published path is a path of the service's own HTTP API that the gateway forwards without its own credential, for callers that cannot hold one, such as a script that polls whether anything changed. The gateway routes only paths that the administrator published; the service decides what each path requires.
+
+```bash
+mcp-gateway route-publish line api/signal
+mcp-gateway route-publish line v2/signal --upstream-path /api/signal --requests-per-minute 120
+mcp-gateway route-unpublish line v2/signal
+```
+
+- The public URL is `https://<device-hostname>/<url-slug>/<path>`, which reaches `<upstream-path>` on the host and port of the registered endpoint. The upstream path defaults to `/<path>`; the path `mcp` belongs to the MCP endpoint.
+- The path must match exactly; the gateway has no wildcard or prefix routes.
+- Any method, the query string, the body, and the caller's `Authorization` header reach the service unchanged. The gateway does not attach the upstream credential, and a rejection from the service, including its `WWW-Authenticate` challenge, reaches the caller.
+- Host, Origin, forwarding headers, and cookies are handled as for the MCP endpoint. Every service shares the public origin, so cookies are not forwarded in either direction.
+- Disabling a service closes its published paths; unregistering it removes them. A published path has no request limit unless the administrator sets one; it never consumes the service's MCP capacity.

@@ -48,6 +48,19 @@ class CLI:
             command.add_argument('name')
             command.set_defaults(handler=handler)
 
+        publish = commands.add_parser('route-publish', help="Forward a path of the service's own API without "
+                                                            'the gateway credential')
+        publish.add_argument('name')
+        publish.add_argument('path', help='Path after the service slug, such as api/signal')
+        publish.add_argument('--upstream-path', dest='upstreamPath', help='Service path; defaults to /<path>')
+        publish.add_argument('--requests-per-minute', type=int, dest='requestsPerMinute')
+        publish.set_defaults(handler=cls.publishRoute)
+
+        unpublish = commands.add_parser('route-unpublish')
+        unpublish.add_argument('name')
+        unpublish.add_argument('path')
+        unpublish.set_defaults(handler=cls.unpublishRoute)
+
         token = commands.add_parser('token-issue')
         token.add_argument('name')
         token.add_argument('--days', type=int, default=90)
@@ -91,6 +104,15 @@ class CLI:
     def update(cls, args, directory):
         service = Management(directory).update(args.name, args.endpoint, args.upstreamSecretFile, args.displayName)
         print(json.dumps(service))
+
+    @classmethod
+    def publishRoute(cls, args, directory):
+        print(json.dumps(Management(directory).publishRoute(args.name, args.path, args.upstreamPath,
+                                                            args.requestsPerMinute)))
+
+    @classmethod
+    def unpublishRoute(cls, args, directory):
+        print(json.dumps(Management(directory).unpublishRoute(args.name, args.path)))
 
     @classmethod
     def _setEnabled(cls, args, directory, enabled):

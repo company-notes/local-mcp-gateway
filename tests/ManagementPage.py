@@ -64,10 +64,27 @@ class ManagementPage:
         self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
         self.waitForText('services', displayName if displayName is not None else name)
 
-    def serviceAction(self, name, label, confirm=False):
-        card = self._wait.until(EC.visibility_of_element_located(
+    def _serviceCard(self, name):
+        return self._wait.until(EC.visibility_of_element_located(
             (By.XPATH, f"//article[.//span[@class='serviceName' and text()='{name}']]")))
-        card.find_element(By.XPATH, f".//button[text()='{label}']").click()
+
+    def serviceAction(self, name, label, confirm=False):
+        self._serviceCard(name).find_element(By.XPATH, f"./div[@class='actions']/button[text()='{label}']").click()
+        if confirm:
+            self.confirm()
+
+    def publishPath(self, name, path, upstreamPath, requestsPerMinute):
+        self.serviceAction(name, 'Publish API path')
+        self.fill('routePath', path)
+        self.fill('routeUpstreamPath', upstreamPath)
+        self.fill('routeRequestsPerMinute', requestsPerMinute)
+
+        self.click('saveRoute')
+        self._wait.until(EC.invisibility_of_element_located((By.ID, 'routePanel')))
+
+    def routeAction(self, name, path, label, confirm=False):
+        route = self._serviceCard(name).find_element(By.CSS_SELECTOR, f".route[data-path='{path}']")
+        route.find_element(By.XPATH, f".//button[text()='{label}']").click()
         if confirm:
             self.confirm()
 

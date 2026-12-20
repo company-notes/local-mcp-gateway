@@ -196,6 +196,10 @@ class GatewayTestBase(unittest.TestCase):
         return requests.request(method, f'{self.baseURL}/{name}/mcp', json=payload, headers=requestHeaders,
                                 timeout=10, **kwargs)
 
+    def requestPublic(self, name, path, method='GET', headers=None, **kwargs):
+        return requests.request(method, f'{self.baseURL}/{name}/{path}', headers={'Host': self.HOST, **(headers or {})},
+                                timeout=10, **kwargs)
+
     def callTool(self, name, token):
         payload = {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call',
                    'params': {'name': 'identify', 'arguments': {}}}

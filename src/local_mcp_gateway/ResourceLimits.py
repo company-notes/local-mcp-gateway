@@ -19,20 +19,32 @@ class ResourceLimits:
         self._requests = {}
         self._total = 0
 
-    @contextmanager
-    def reserve(self, serviceID, stream):
-        now = time.monotonic()
-        history = self._requests.setdefault(serviceID, deque())
+    def _hasRateCapacity(self, key, requestsPerMinute, now):
+        history = self._requests.setdefault(key, deque())
         while history and now - history[0] >= 60:
             history.popleft()
 
+        return len(history) < requestsPerMinute
+
+    def limitRate(self, key, requestsPerMinute):
+        """Count one request against a per-minute limit of its own, apart from service capacity."""
+        now = time.monotonic()
+        if not self._hasRateCapacity(key, requestsPerMinute, now):
+            raise LimitExceeded('Request rate exceeded')
+
+        self._requests[key].append(now)
+
+    @contextmanager
+    def reserve(self, serviceID, stream):
+        now = time.monotonic()
         active = self._active.get(serviceID, 0)
         streams = self._streams.get(serviceID, 0)
         if (self._total >= self._deviceConcurrency or active >= self._serviceConcurrency or
-                (stream and streams >= self._serviceStreams) or len(history) >= self._requestsPerMinute):
+                (stream and streams >= self._serviceStreams) or
+                not self._hasRateCapacity(serviceID, self._requestsPerMinute, now)):
             raise LimitExceeded('Request capacity exceeded')
 
-        history.append(now)
+        self._requests[serviceID].append(now)
         self._total += 1
         self._active[serviceID] = active + 1
         if stream:

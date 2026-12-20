@@ -108,8 +108,11 @@ class Settings:
     def publicHost(self):
         return urlsplit(self.publicURL).netloc
 
+    def routeURL(self, name, path):
+        return f'{self.publicURL}/{name}/{path}'
+
     def resourceURL(self, name):
-        return f'{self.publicURL}/{name}/mcp'
+        return self.routeURL(name, 'mcp')
 
     def save(self, directory):
         data = {key: getattr(self, field) for key, field in self._diskFields().items()}

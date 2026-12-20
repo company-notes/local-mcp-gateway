@@ -68,6 +68,11 @@ class ManagementPage:
 <label><span data-i18n="upstreamSecret">Upstream bearer credential file (optional)</span><input id="upstreamSecretFile" placeholder="Absolute path to local token file" data-i18n-placeholder="upstreamPlaceholder"></label>
 <label class="check"><input id="oauthEnabled" type="checkbox"> <span data-i18n="enableOAuth">Enable OAuth (requires configured provider)</span></label>
 <div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
+<section id="routePanel" hidden><h2><span data-i18n="publishPath">Publish API path</span> · <span id="routeService"></span></h2><p><span data-i18n="publishPathHelp">The gateway forwards this path to the service as the caller sent it, without the gateway credential. The service checks any credential it requires.</span></p>
+<form id="routeForm"><label><span data-i18n="publicPath">Public path</span><input id="routePath" required placeholder="api/signal"></label>
+<label><span data-i18n="upstreamPath">Service path (optional)</span><input id="routeUpstreamPath" placeholder="/api/signal"></label>
+<label><span data-i18n="requestsPerMinute">Requests per minute (optional)</span><input id="routeRequestsPerMinute" type="number" min="1"></label>
+<div class="actions"><button id="saveRoute"><span data-i18n="publish">Publish</span></button><button id="cancelRoute" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
 <section id="tokenPanel" hidden><h2><span data-i18n="remoteToken">Remote bearer token</span></h2><p><span data-i18n="tokenHelp">Copy this credential now. Issuing a new token replaces the previous one.</span></p>
 <label><span data-i18n="publicURL">Public HTTPS URL</span><input id="issuedURL" readonly></label><button id="copyIssuedURL" class="secondary" data-i18n="copyURL">Copy URL</button>
 <label><span data-i18n="issuedToken">Issued bearer token</span><input id="issuedToken" readonly></label>
@@ -90,7 +95,7 @@ button.secondary{background:white;color:#24354b;border-color:#cbd5e1}button.dang
 label{display:block;font-weight:600;margin:12px 0}input,select{display:block;width:100%;padding:10px;border:1px solid #bdc8d6;border-radius:7px;font:inherit;color:#172334;margin-top:5px}
 label.check{display:flex;align-items:center;gap:10px}label.check input{width:auto;margin:0}details{margin:18px 0}summary{cursor:pointer}
 .service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
-.url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
+.url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.route{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.route .url{flex:1}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
 #notice:not(:empty){background:#fff;border-left:3px solid #174c86;padding:12px 16px;color:#24354b}#notice.error{border-color:#b42318;color:#b42318}
 .languageControl{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.languageControl select{margin:0;width:auto}#serviceCount{color:#64748b;font-size:14px;margin-left:5px}#issuedToken{font-family:monospace}
 @media(max-width:640px){.brand span{display:none}main{padding:16px}section{padding:16px}header{padding:16px}}
@@ -101,6 +106,7 @@ class ManagementUI {
         this.key = sessionStorage.getItem('managementKey') || '';
         this.editing = null;
         this.issuedService = null;
+        this.routeService = null;
         this.state = null;
         this.providers = [];
         this.localization = new ManagementLocalization();
@@ -326,6 +332,7 @@ class ManagementUI {
             const path = 'services/' + encodeURIComponent(service.name);
             buttons.append(this.action(this.t('copyURL'), () => this.copy(service.public_url)),
                            this.action(this.t('edit'), () => this.showRegistration(service)),
+                           this.action(this.t('publishPath'), () => this.showRoutePublishing(service)),
                            this.action(service.enabled ? this.t('disable') : this.t('enable'),
                                        () => this.change(path, 'PATCH', {enabled: !service.enabled})),
                            this.action(this.t('issueToken'), () => this.issueToken(service)),
@@ -341,9 +348,38 @@ class ManagementUI {
                                    this.clearTokenFor(service.name);
                                }
                            }, 'danger'));
-            card.append(head, url, local, buttons);
+            card.append(head, url, local, buttons, this.renderRoutes(service, path));
             container.append(card);
         }
+    }
+
+    renderRoutes(service, servicePath) {
+        const routes = this.text('div', '', 'routes');
+        for (const route of service.public_routes) {
+            const row = this.text('div', '', 'route');
+            row.dataset.path = route.path;
+            const limit = route.requests_per_minute ? this.t('rateLimit', {count: route.requests_per_minute}) : '';
+            const target = this.t('publicRoute', {url: route.public_url, upstream: route.upstream_path});
+            row.append(this.text('p', target + limit, 'url'),
+                       this.action(this.t('copyURL'), () => this.copy(route.public_url)),
+                       this.action(this.t('unpublish'), async () => {
+                           if (confirm(this.t('confirmUnpublish', {path: route.path}))) {
+                               await this.change(servicePath + '/public-routes?path=' + encodeURIComponent(route.path),
+                                                 'DELETE');
+                           }
+                       }, 'danger'));
+            routes.append(row);
+        }
+
+        return routes;
+    }
+
+    showRoutePublishing(service) {
+        this.routeService = service;
+        this.element('routeForm').reset();
+        this.element('routeService').textContent = service.display_name;
+        this.element('routePanel').hidden = false;
+        this.element('routePanel').scrollIntoView({block: 'nearest'});
     }
 
     showRegistration(service = null) {
@@ -480,6 +516,15 @@ class ManagementUI {
                 await this.change('services', 'POST', data);
             }
             this.element('registerPanel').hidden = true;
+        });
+        this.bind('cancelRoute', 'click', () => { this.element('routePanel').hidden = true; });
+        this.bind('routeForm', 'submit', async () => {
+            const limit = this.element('routeRequestsPerMinute').value;
+            const data = {path: this.element('routePath').value.trim(),
+                          upstreamPath: this.element('routeUpstreamPath').value.trim(),
+                          requestsPerMinute: limit ? Number(limit) : null};
+            await this.change('services/' + encodeURIComponent(this.routeService.name) + '/public-routes', 'PUT', data);
+            this.element('routePanel').hidden = true;
         });
         this.bind('installService', 'click', () => this.background('PUT'));
         this.bind('uninstallService', 'click', () => this.background('DELETE'));

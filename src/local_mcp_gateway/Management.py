@@ -41,21 +41,34 @@ class Management:
         settings.save(self.directory)
         Registry(self.directory)
 
+    def _describeService(self, registry, service, settings=None):
+        return service.describe(settings or self.settings, registry.listRoutes(service))
+
     def register(self, name, endpoint, oauth=False, upstreamSecretFile=None, displayName=None):
         settings = self.settings
         if oauth and not settings.oauthIssuer:
             raise ValueError('Configure an OAuth issuer before enabling OAuth')
 
-        service = self.registry.register(name, endpoint, oauth, upstreamSecretFile, displayName)
-        return service.describe(settings)
+        registry = self.registry
+        service = registry.register(name, endpoint, oauth, upstreamSecretFile, displayName)
+        return self._describeService(registry, service, settings)
 
     def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
-        service = self.registry.update(name, endpoint, upstreamSecretFile, displayName)
-        return service.describe(self.settings)
+        registry = self.registry
+        return self._describeService(registry, registry.update(name, endpoint, upstreamSecretFile, displayName))
+
+    def publishRoute(self, name, path, upstreamPath=None, requestsPerMinute=None):
+        registry = self.registry
+        return self._describeService(registry, registry.publishRoute(name, path, upstreamPath, requestsPerMinute))
+
+    def unpublishRoute(self, name, path):
+        registry = self.registry
+        return self._describeService(registry, registry.unpublishRoute(name, path))
 
     def list(self):
         settings = self.settings
-        return [service.describe(settings) for service in self.registry.list()]
+        registry = self.registry
+        return [self._describeService(registry, service, settings) for service in registry.list()]
 
     def installService(self):
         settings = self.settings

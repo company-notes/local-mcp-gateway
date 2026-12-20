@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import asyncio
 import time
+from contextlib import contextmanager
 
 import aiohttp
 from aiohttp import web
@@ -36,22 +37,38 @@ class Gateway:
         if request.host.lower() != self._settings.publicHost:
             raise web.HTTPBadRequest(text='Invalid Host')
 
-    def _findService(self, request, metadata=False):
+    def _findService(self, request):
         self._validateRequest(request)
 
-        name = request.match_info['name']
-        service = self._registry.find(name)
+        service = self._registry.find(request.match_info['name'])
         if service is None:
-            raise web.HTTPNotFound()
-
-        expectedPath = self._authorization.metadataPath(service) if metadata else f'/{name}/mcp'
-        if request.rel_url.raw_path != expectedPath:
             raise web.HTTPNotFound()
 
         return service
 
+    def _requirePath(self, request, expectedPath):
+        # The router matches decoded paths; an encoded variant such as api%2Fsignal is not the published path.
+        if request.rel_url.raw_path != expectedPath:
+            raise web.HTTPNotFound()
+
+    @contextmanager
+    def _trackRequest(self, service, request):
+        started = time.monotonic()
+        try:
+            yield
+        except LimitExceeded as error:
+            self._logger.info('Service %s reached its request capacity', service.name)
+            raise web.HTTPTooManyRequests(headers={'Retry-After': '60'}) from error
+        except asyncio.CancelledError:
+            self._logger.debug('Service %s request cancelled', service.name)
+            raise
+        finally:
+            self._logger.info('Service %s %s request ended in %.3fs', service.name, request.method,
+                              time.monotonic() - started)
+
     async def _metadata(self, request):
-        service = self._findService(request, metadata=True)
+        service = self._findService(request)
+        self._requirePath(request, self._authorization.metadataPath(service))
         if not service.enabled or not service.oauthEnabled:
             raise web.HTTPNotFound()
 
@@ -59,11 +76,11 @@ class Gateway:
 
     async def _handle(self, request):
         service = self._findService(request)
+        self._requirePath(request, f'/{service.name}/mcp')
         if request.method not in ('GET', 'POST', 'DELETE'):
             raise web.HTTPMethodNotAllowed(request.method, ('GET', 'POST', 'DELETE'))
 
-        started = time.monotonic()
-        try:
+        with self._trackRequest(service, request):
             with self._limits.reserve(service.serviceID, request.method == 'GET'):
                 headers = request.headers.getall('Authorization', [])
                 decision = await self._authorization.authorize(self._session, service,
@@ -83,20 +100,28 @@ class Gateway:
                     raise web.HTTPServiceUnavailable(text='Service is disabled')
 
                 return await self._proxy.forward(self._session, request, service)
-        except LimitExceeded as error:
-            self._logger.info('Service %s reached its request capacity', service.name)
-            raise web.HTTPTooManyRequests(headers={'Retry-After': '60'}) from error
-        except asyncio.CancelledError:
-            self._logger.debug('Service %s request cancelled', service.name)
-            raise
-        finally:
-            self._logger.info('Service %s %s request ended in %.3fs', service.name, request.method,
-                              time.monotonic() - started)
+
+    async def _handlePublic(self, request):
+        service = self._findService(request)
+        route = self._registry.findRoute(service, request.match_info['path'])
+        if route is None:
+            raise web.HTTPNotFound()
+
+        self._requirePath(request, f'/{service.name}/{route.path}')
+        if not service.enabled:
+            raise web.HTTPServiceUnavailable(text='Service is disabled')
+
+        with self._trackRequest(service, request):
+            if route.requestsPerMinute is not None:
+                self._limits.limitRate((service.serviceID, route.path), route.requestsPerMinute)
+
+            return await self._proxy.forwardPublic(self._session, request, service, route)
 
     def createApplication(self):
         app = web.Application(client_max_size=self._settings.requestLimit)
         app.router.add_get('/.well-known/oauth-protected-resource/{name}/mcp', self._metadata)
         app.router.add_route('*', '/{name}/mcp', self._handle)
+        app.router.add_route('*', '/{name}/{path:.+}', self._handlePublic)
 
         app.on_startup.append(self._start)
         app.on_cleanup.append(self._stop)

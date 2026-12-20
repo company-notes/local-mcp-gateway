@@ -62,7 +62,7 @@ Use the credential file path from the actual installation. The remote AI client 
 
 ## 4. Manage a published service
 
-Use **Edit** to change the display name, upstream endpoint, or upstream credential file. Use **Disable** or **Enable** to control remote access, **Revoke token** to withdraw the static credential, and **Unregister** to retire the service. See [Gateway](Gateway.md) and [Security](Security.md) for lifecycle and authorization semantics.
+Use **Edit** to change the display name, upstream endpoint, or upstream credential file. Use **Publish API path** when a local service asks to publish a path of its own API for callers without a gateway credential; see [Published API paths](Gateway.md#6-published-api-paths). Use **Disable** or **Enable** to control remote access, **Revoke token** to withdraw the static credential, and **Unregister** to retire the service. See [Gateway](Gateway.md) and [Security](Security.md) for lifecycle and authorization semantics.
 
 The gateway options also provide **Remove service**, which stops the background gateway and removes its automatic startup registration. Management remains available for reinstalling the service. See [Deployment](Deployment.md) for operational procedures.
 
