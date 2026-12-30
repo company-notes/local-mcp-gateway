@@ -9,6 +9,7 @@ The runtime uses Python 3.11+, aiohttp (asynchronous HTTP server and client), an
 | Location | Responsibility |
 |---|---|
 | `src/local_mcp_gateway/Gateway.py`, `Proxy.py`, `ResourceLimits.py` | Public HTTP entry point, forwarding, and resource policy |
+| `STDIOProfile.py`, `STDIOProcess.py`, `STDIOTransport.py` | Local launch configuration, child process I/O and HTTP session lifecycle |
 | `Registry.py`, `Settings.py`, `Authorization.py` | Durable service identity, settings, and authorization |
 | `Management.py`, `CLI.py`, `ManagementServer.py` | Shared application operations and local control interfaces |
 | `ManagementPage.py`, `ManagementTranslations.py` | Browser UI and language resources |

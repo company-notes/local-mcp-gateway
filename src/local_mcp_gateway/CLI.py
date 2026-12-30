@@ -34,7 +34,7 @@ class CLI:
         for name, handler in (('register', cls.register), ('update', cls.update)):
             command = commands.add_parser(name)
             command.add_argument('name', help='Stable URL slug; use an empty string for automatic allocation on register')
-            command.add_argument('endpoint')
+            command.add_argument('endpoint', help='Loopback HTTP URL or stdio:profile')
             command.add_argument('--display-name', dest='displayName')
             command.add_argument('--upstream-secret-file', dest='upstreamSecretFile')
             if handler == cls.register:

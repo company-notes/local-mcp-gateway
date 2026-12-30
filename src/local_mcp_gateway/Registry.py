@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .Settings import SecretFile
+from .STDIOProfile import STDIOProfile
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,10 @@ class Service:
     tokenHash: str | None
     tokenExpiry: int | None
     displayName: str
+
+    @property
+    def usesSTDIO(self):
+        return STDIOProfile.matches(self.endpoint)
 
     def describe(self, settings, routes):
         return {'service_id': self.serviceID, 'name': self.name, 'display_name': self.displayName,
@@ -157,7 +162,17 @@ class Registry:
 
         return [Service(**dict(row)) for row in rows]
 
+    def loadProfile(self, endpoint):
+        return STDIOProfile.load(self._path.parent, endpoint)
+
     def _prepareEndpoint(self, endpoint, upstreamSecretFile):
+        if STDIOProfile.matches(endpoint):
+            if upstreamSecretFile is not None:
+                raise ValueError('Upstream HTTP credentials cannot be used with stdio')
+
+            self.loadProfile(endpoint)
+            return None
+
         self.validateEndpoint(endpoint)
         if upstreamSecretFile is None:
             return None
@@ -206,7 +221,11 @@ class Registry:
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
-            if secretPath is None:
+
+            if STDIOProfile.matches(endpoint):
+                if connection.execute('SELECT 1 FROM publicRoutes WHERE serviceID = ?', (service.serviceID,)).fetchone():
+                    raise ValueError('Remove published HTTP routes before switching to stdio')
+            elif secretPath is None:
                 secretPath = service.upstreamSecretFile
 
             connection.execute('''UPDATE services SET endpoint = ?, upstreamSecretFile = ?, displayName = ?
@@ -224,6 +243,10 @@ class Registry:
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
+
+            if service.usesSTDIO:
+                raise ValueError('Only HTTP services can publish API paths')
+
             connection.execute('''INSERT INTO publicRoutes (serviceID, path, upstreamPath, requestsPerMinute)
                                   VALUES (?, ?, ?, ?) ON CONFLICT (serviceID, path) DO UPDATE SET
                                   upstreamPath = excluded.upstreamPath,

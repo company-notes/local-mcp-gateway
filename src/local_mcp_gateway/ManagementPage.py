@@ -64,7 +64,7 @@ class ManagementPage:
 <form id="registerForm"><label><span data-i18n="displayName">Display name</span><input id="displayName" required maxlength="120" data-i18n-placeholder="displayNamePlaceholder"></label>
 <label><span data-i18n="routeSlug">URL slug (optional)</span><input id="serviceName" maxlength="63" pattern="[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?" placeholder="desktop-intervention"></label>
 <p data-i18n="routeSlugHelp">Use lowercase letters, digits or hyphens, or leave blank to generate a permanent route.</p>
-<label><span data-i18n="localEndpoint">Local MCP endpoint</span><input id="endpoint" type="url" required placeholder="http://127.0.0.1:8765/mcp/"></label>
+<label><span data-i18n="localEndpoint">Local MCP endpoint</span><input id="endpoint" type="text" required placeholder="http://127.0.0.1:8765/mcp/"></label>
 <label><span data-i18n="upstreamSecret">Upstream bearer credential file (optional)</span><input id="upstreamSecretFile" placeholder="Absolute path to local token file" data-i18n-placeholder="upstreamPlaceholder"></label>
 <label class="check"><input id="oauthEnabled" type="checkbox"> <span data-i18n="enableOAuth">Enable OAuth (requires configured provider)</span></label>
 <div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
@@ -311,6 +311,14 @@ class ManagementUI {
         this.notify(this.t('copied'));
     }
 
+    routeActions(service) {
+        if (service.upstream_endpoint.startsWith('stdio:')) {
+            return [];
+        }
+
+        return [this.action(this.t('publishPath'), () => this.showRoutePublishing(service))];
+    }
+
     renderServices() {
         const container = this.element('services');
         container.replaceChildren();
@@ -332,7 +340,7 @@ class ManagementUI {
             const path = 'services/' + encodeURIComponent(service.name);
             buttons.append(this.action(this.t('copyURL'), () => this.copy(service.public_url)),
                            this.action(this.t('edit'), () => this.showRegistration(service)),
-                           this.action(this.t('publishPath'), () => this.showRoutePublishing(service)),
+                           ...this.routeActions(service),
                            this.action(service.enabled ? this.t('disable') : this.t('enable'),
                                        () => this.change(path, 'PATCH', {enabled: !service.enabled})),
                            this.action(this.t('issueToken'), () => this.issueToken(service)),

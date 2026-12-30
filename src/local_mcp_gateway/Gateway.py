@@ -10,6 +10,7 @@ from .Authorization import AccessDecision, Authorization
 from .Logging import Logging
 from .Proxy import Proxy
 from .ResourceLimits import LimitExceeded, ResourceLimits
+from .STDIOTransport import STDIOTransport
 
 
 class Gateway:
@@ -18,6 +19,7 @@ class Gateway:
         self._registry = registry
         self._authorization = Authorization(settings, registry)
         self._proxy = Proxy(settings)
+        self._stdio = STDIOTransport(settings, registry)
         self._limits = ResourceLimits()
         self._logger = Logging.getLogger(__name__)
         self._session = None
@@ -99,6 +101,9 @@ class Gateway:
                 if not service.enabled:
                     raise web.HTTPServiceUnavailable(text='Service is disabled')
 
+                if service.usesSTDIO:
+                    return await self._stdio.forward(request, service)
+
                 return await self._proxy.forward(self._session, request, service)
 
     async def _handlePublic(self, request):
@@ -123,6 +128,7 @@ class Gateway:
         app.router.add_route('*', '/{name}/mcp', self._handle)
         app.router.add_route('*', '/{name}/{path:.+}', self._handlePublic)
 
+        app.cleanup_ctx.append(self._stdio.lifecycle)
         app.on_startup.append(self._start)
         app.on_cleanup.append(self._stop)
 

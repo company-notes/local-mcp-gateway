@@ -1,6 +1,6 @@
 # Quick Start
 
-Publish a local HTTP MCP server through Local MCP Gateway and connect a cloud AI client. Start with [Project Purpose and Architecture](README.md) for the component definitions.
+Publish a local HTTP or stdio MCP server through Local MCP Gateway and connect a cloud AI client. Start with [Project Purpose and Architecture](README.md) for the component definitions.
 
 ## 1. Install and open management
 
@@ -23,7 +23,21 @@ An operator who already owns a public HTTPS endpoint can use the manual configur
 
 ## 3. Register a local MCP
 
-Start a local server using Streamable HTTP, the MCP transport that exchanges JSON-RPC messages over HTTP and can stream responses using Server-Sent Events (SSE).
+For an HTTP service, start a local server using Streamable HTTP, the MCP transport that exchanges JSON-RPC messages over HTTP and can stream responses using Server-Sent Events (SSE).
+
+For a stdio server, create `stdio/mail.json` inside the [private gateway data directory](Deployment.md#2-native-runtime-and-storage). Use the absolute path of your installed executable. For example, after running `protonmail-mcp login` locally as the gateway user, a profile for that third-party program might contain
+
+```json
+{
+  "command": "/usr/local/bin/protonmail-mcp",
+  "args": [],
+  "env": {}
+}
+```
+
+Replace the path for your system. Windows paths in JSON need escaped backslashes. Each optional argument is a separate string. Keep secrets in the program's credential store and check that the background user can unlock it. See [stdio security](Security.md#stdio-profiles) and [session behavior](Gateway.md#stdio-sessions).
+
+Register with `mcp-gateway register mail stdio:mail` and run `mcp-gateway token-issue mail`, or use the browser below. Registration validates the profile. The first authorized initialization launches the program.
 
 In **Registered MCP servers**, select **Register MCP** and fill in:
 
@@ -31,8 +45,8 @@ In **Registered MCP servers**, select **Register MCP** and fill in:
 |---|---|
 | Display name | A memorable name in any supported language |
 | URL slug | Optional stable path identifier |
-| Local MCP endpoint | Complete loopback URL, including port and path |
-| Upstream bearer credential file | Private local credential file for a server that requires its own token |
+| Local MCP endpoint | Complete loopback URL including port and path, or `stdio:mail` |
+| Upstream bearer credential file | HTTP only. Leave blank for stdio |
 
 Select **Register** and copy the public URL from the new entry. See [Gateway](Gateway.md#2-service-identity) for the identity and endpoint rules.
 

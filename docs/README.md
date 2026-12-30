@@ -25,11 +25,11 @@ flowchart TB
         Provider["Tunnel provider: provisioning and connector lifecycle"]
         A["Android MCP"]
         B["Desktop MCP"]
-        C["Other HTTP MCP"]
+        C["Local stdio process"]
         Connector --> Gateway
         Gateway --> A
         Gateway --> B
-        Gateway --> C
+        Gateway -->|stdin and stdout| C
         Gateway --> Registry
         Manage --> Registry
         Manage --> Provider --> Connector
@@ -44,7 +44,7 @@ flowchart TB
 |---|---|
 | MCP client | AI application or automation that discovers and calls MCP tools. |
 | Local MCP server | Owns the business tools, resources, application state, and side effects. |
-| Gateway data plane | Accepts authorized remote requests, enforces resource limits, and forwards HTTP traffic to the registered server. |
+| Gateway data plane | Accepts authorized remote requests, enforces resource limits, and forwards HTTP requests or manages a local stdio process for each session. |
 | Registry | Persistent SQLite database of service identities, local endpoints, and access settings. |
 | Management control plane | Browser interface and CLI (command-line interface) for local configuration and registration. |
 | Tunnel provider | Provisions the public HTTPS origin and manages its connector independently of the gateway. |
@@ -73,7 +73,7 @@ The operator provisions the device once. Developers register local servers throu
 
 ## 4. Design principles
 
-- **Registration-based publishing:** custom and third-party HTTP MCP servers share the same management contract.
+- **Registration-based publishing:** custom and third-party HTTP and stdio MCP servers share the same management contract.
 - **Transport independence:** the gateway consumes a public origin and local data port. Providers own deployment and transport-specific logic.
 - **Central authorization:** the gateway validates service access, while each MCP server controls its business operations.
 - **Transparent HTTP forwarding:** independent MCP servers retain their own tools, sessions, resources, and protocol semantics.

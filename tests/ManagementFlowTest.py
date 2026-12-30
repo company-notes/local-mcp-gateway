@@ -61,6 +61,18 @@ class ManagementFlowTest(ManagementBrowserTestBase):
             self.page.waitForText('gatewayStatus', 'Background service not installed')
             self.assertGatewayStopped()
 
+    def testRegisterSTDIOProfile(self):
+        self.createSTDIOProfile('mail')
+        self.page.open(self.managementURL, self.key)
+        self.page.configure(self.publicURL, self.port)
+        self.page.register('mail', 'stdio:mail')
+        self.page.waitForText('services', 'stdio:mail')
+
+        token = self.page.issueToken('mail')
+        self.startGateway()
+
+        self.assertEqual(self.callSDKTool('mail', token), 'mail server')
+
     def testPublishAPIPathForHookWithoutCredential(self):
         """A user publishes one API path of a registered service for a hook that holds no credential."""
         endpoint = self.startMCP('desktop', upstreamToken='local-desktop-secret')

@@ -82,7 +82,7 @@ Provision the resource and its grant at the authorization server before registra
 The public router exposes registered MCP resources and OAuth metadata on the data port. The local management process binds to 127.0.0.1 on a separate port.
 
 - Management API operations require the independent management key. The launcher verifies the existing management process with an HMAC challenge and opens the browser using a URL fragment; the browser removes the fragment and retains the key for the tab session. Management validates Host and Origin, rejects cross-site access, and applies restrictive browser response headers.
-- The gateway validates the public Host against its configured origin. It does not restrict the Origin header: remote clients authenticate with explicit bearer credentials rather than cookies, and cloud AI connectors send their own web origin. The registry accepts only explicit loopback HTTP endpoints. The proxy removes the public Host and Origin, external authorization, cookies, and spoofable forwarding headers and uses the registered local endpoint, so a local MCP server's own Host and Origin checks see a loopback request.
+- The gateway validates the public Host against its configured origin. It does not restrict the Origin header: remote clients authenticate with explicit bearer credentials rather than cookies, and cloud AI connectors send their own web origin. HTTP endpoints must use explicit loopback addresses. The proxy removes the public Host and Origin, external authorization, cookies, and spoofable forwarding headers and uses the registered local endpoint, so a local MCP server's own Host and Origin checks see a loopback request.
 - Loopback protects against external network access. Untrusted local processes require OS account isolation, least privilege, and appropriate upstream authentication. Keep the data directory and credential files private; Unix-like systems enforce ownership and restrictive permissions, and Windows deployments use private per-user storage and appropriate NTFS permissions.
 - Expose only the gateway data port through the tunnel. The management port and local business ports must remain private.
 
@@ -93,3 +93,11 @@ Disabling a service or revoking its credential blocks subsequent requests. Reque
 Gateway logs record service, request method, elapsed time, and operational failures. Management and connector logs aid local diagnosis. For customer deployments requiring compliance auditing, configure the surrounding operational audit system to retain appropriate caller, device, outcome, and request identifiers. Protect logs and exclude secrets, authorization headers, screenshots, and full tool payloads.
 
 References: [MCP Authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [MCP Security Best Practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices), [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728), [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662), [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707).
+
+## Stdio profiles
+
+Treat a launch profile as executable code. Restrict write access to the gateway operator and use trusted executables. The profile name begins with a lowercase letter or digit and contains at most 63 lowercase letters, digits and hyphens. The registry stores the profile reference. The local file supplies the absolute executable path, argument list and environment overrides.
+
+The process runs as the gateway user with access to that user's files. The gateway starts it directly without a shell. It passes selected system, user, temporary directory and desktop session variables plus explicit profile overrides. Public request headers and the gateway bearer token are excluded. Child stderr is discarded. Keep credentials out of arguments and profile files.
+
+A service credential permits calls to every tool that the program exposes. Enforce read-only access or human approval for sensitive actions in the local server. A mail reader can expose private content and a send tool can deliver mail.

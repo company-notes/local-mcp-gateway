@@ -14,9 +14,7 @@ class CoreFlowTest(GatewayTestBase):
         system, systemToken = self.register('system', second)
         self.startGateway()
 
-        payload = {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
-                   'params': {'protocolVersion': '2025-11-25', 'capabilities': {},
-                              'clientInfo': {'name': 'scenario-client', 'version': '1.0'}}}
+        payload = self.initializationRequest()
         with self.request('desktop', desktopToken, payload=payload) as response:
             self.assertEqual(response.status_code, 200, 'MCP initialization should succeed')
             self.assertEqual(response.json()['result']['serverInfo']['name'], 'desktop', 'Correct upstream identity')

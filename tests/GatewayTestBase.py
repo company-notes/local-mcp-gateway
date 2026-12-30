@@ -29,6 +29,12 @@ class GatewayTestBase(unittest.TestCase):
             listener.bind(('127.0.0.1', 0))
             return listener.getsockname()[1]
 
+    @classmethod
+    def initializationRequest(cls):
+        return {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
+                'params': {'protocolVersion': '2025-11-25', 'capabilities': {},
+                           'clientInfo': {'name': 'scenario-client', 'version': '1.0'}}}
+
     def setUp(self):
         self._logger = Logging.getLogger(__name__)
         self._temp = tempfile.TemporaryDirectory()
@@ -155,10 +161,24 @@ class GatewayTestBase(unittest.TestCase):
         self._waitHTTP(f'http://127.0.0.1:{port}/health', process, logPath)
         return f'http://127.0.0.1:{port}/mcp/'
 
+    @property
+    def sdkFixture(self):
+        return Path(__file__).parent / 'fixtures' / 'SDKServer.py'
+
+    def createSTDIOProfile(self, name):
+        directory = self.dataDir / 'stdio'
+        directory.mkdir(exist_ok=True)
+        profile = directory / (name + '.json')
+        marker = self.directory / (name + '.pid')
+
+        config = {'command': sys.executable, 'env': {'PYTHONPATH': os.environ.get('PYTHONPATH', '')},
+                  'args': [str(self.sdkFixture), '0', name + ' server', str(marker)]}
+        profile.write_text(json.dumps(config), encoding='utf-8')
+        return profile, marker
+
     def startSDKMCP(self, name):
         port = self.allocatePort()
-        fixture = Path(__file__).parent / 'fixtures' / 'SDKServer.py'
-        process, logPath = self._spawn([sys.executable, str(fixture), str(port), name], name)
+        process, logPath = self._spawn([sys.executable, str(self.sdkFixture), str(port), name], name)
         endpoint = f'http://127.0.0.1:{port}/mcp/'
 
         self._waitHTTP(endpoint, process, logPath)
