@@ -104,7 +104,7 @@ class STDIOTransport:
         try:
             async with asyncio.timeout(self._settings.requestTimeout):
                 if initialize:
-                    await session.process.start(self._registry.loadProfile(session.service.endpoint))
+                    await session.process.start(self._registry.loadProfile(session.service))
 
                 reply = await session.process.exchange(message)
 

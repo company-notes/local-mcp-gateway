@@ -44,18 +44,18 @@ class Management:
     def _describeService(self, registry, service, settings=None):
         return service.describe(settings or self.settings, registry.listRoutes(service))
 
-    def register(self, name, endpoint, oauth=False, upstreamSecretFile=None, displayName=None):
+    def register(self, name, endpoint, oauth=False, upstreamSecretFile=None, displayName=None, stdio=None):
         settings = self.settings
         if oauth and not settings.oauthIssuer:
             raise ValueError('Configure an OAuth issuer before enabling OAuth')
 
         registry = self.registry
-        service = registry.register(name, endpoint, oauth, upstreamSecretFile, displayName)
+        service = registry.register(name, endpoint, oauth, upstreamSecretFile, displayName, stdio)
         return self._describeService(registry, service, settings)
 
-    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
+    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None, stdio=None):
         registry = self.registry
-        return self._describeService(registry, registry.update(name, endpoint, upstreamSecretFile, displayName))
+        return self._describeService(registry, registry.update(name, endpoint, upstreamSecretFile, displayName, stdio))
 
     def publishRoute(self, name, path, upstreamPath=None, requestsPerMinute=None):
         registry = self.registry

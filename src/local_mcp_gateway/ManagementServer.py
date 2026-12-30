@@ -171,8 +171,11 @@ class ManagementServer:
         data = await request.json()
         result = self._management.register(data.get('name', ''), data.get('endpoint', ''),
                                            data.get('oauth', False), data.get('upstreamSecretFile') or None,
-                                           data.get('displayName'))
+                                           data.get('displayName'), data.get('stdio'))
         return web.json_response(result, status=201)
+
+    async def _stdioSettings(self, request):
+        return web.json_response(self._management.registry.editorData(request.match_info['name']))
 
     async def _update(self, request):
         data = await request.json()
@@ -181,7 +184,7 @@ class ManagementServer:
             self._management.registry.setEnabled(name, data['enabled'])
         else:
             self._management.update(name, data.get('endpoint', ''), data.get('upstreamSecretFile') or None,
-                                    data.get('displayName'))
+                                    data.get('displayName'), data.get('stdio'))
 
         return web.json_response(self._management.describe())
 
@@ -232,6 +235,7 @@ class ManagementServer:
         app.router.add_get('/api/tunnel-providers', self._tunnelProviders)
         app.router.add_put('/api/tunnel-providers/{providerID}/deployment', self._tunnelDeployment)
         app.router.add_post('/api/services', self._register)
+        app.router.add_get('/api/services/{name}/stdio', self._stdioSettings)
         app.router.add_patch('/api/services/{name}', self._update)
         app.router.add_delete('/api/services/{name}', self._unregister)
         app.router.add_put('/api/services/{name}/public-routes', self._publishRoute)

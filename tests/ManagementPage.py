@@ -51,18 +51,46 @@ class ManagementPage:
         self._wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, '#configurationForm button'))).click()
         self.visible('configuredView')
 
-    def register(self, name, endpoint, secretFile=None, displayName=None):
+    def _beginRegistration(self, name, displayName=None):
         self.click('addService')
         self.fill('displayName', displayName if displayName is not None else name)
         if name:
             self.fill('serviceName', name)
+
+    def saveRegistration(self, name):
+        self.click('saveService')
+        self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
+        self.waitForText('services', name)
+
+    def register(self, name, endpoint, secretFile=None, displayName=None):
+        self._beginRegistration(name, displayName)
         self.fill('endpoint', endpoint)
         if secretFile:
             self.fill('upstreamSecretFile', secretFile)
 
-        self.click('saveService')
-        self._wait.until(EC.invisibility_of_element_located((By.ID, 'registerPanel')))
-        self.waitForText('services', displayName if displayName is not None else name)
+        self.saveRegistration(displayName if displayName is not None else name)
+
+    def registerSTDIO(self, name, command, args, environment):
+        self._beginRegistration(name)
+        Select(self.visible('transport')).select_by_value('stdio')
+        self.fill('stdioCommand', command)
+
+        for argument in args:
+            self.click('addArgument')
+            self.visible('stdioArguments').find_elements(By.TAG_NAME, 'input')[-1].send_keys(argument)
+
+        for key, value in environment.items():
+            self.click('addVariable')
+            inputs = self.visible('stdioEnvironment').find_elements(By.TAG_NAME, 'input')
+            inputs[-2].send_keys(key)
+            inputs[-1].send_keys(value)
+
+        self.saveRegistration(name)
+
+    def editArgument(self, index, value):
+        argument = self.visible('stdioArguments').find_elements(By.TAG_NAME, 'input')[index]
+        argument.clear()
+        argument.send_keys(value)
 
     def _serviceCard(self, name):
         return self._wait.until(EC.visibility_of_element_located(

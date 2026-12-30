@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+import json
 import re
 import secrets
 import sqlite3
 import time
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,6 +27,7 @@ class Service:
     tokenHash: str | None
     tokenExpiry: int | None
     displayName: str
+    stdioConfig: str | None = field(repr=False)
 
     @property
     def usesSTDIO(self):
@@ -124,6 +126,9 @@ class Registry:
             )''')
 
             columns = {row['name'] for row in connection.execute('PRAGMA table_info(services)')}
+            if 'stdioConfig' not in columns:
+                connection.execute('ALTER TABLE services ADD COLUMN stdioConfig TEXT')
+
             if 'displayName' not in columns:
                 connection.execute("ALTER TABLE services ADD COLUMN displayName TEXT NOT NULL DEFAULT ''")
                 connection.execute('UPDATE services SET displayName = name')
@@ -162,24 +167,42 @@ class Registry:
 
         return [Service(**dict(row)) for row in rows]
 
-    def loadProfile(self, endpoint):
-        return STDIOProfile.load(self._path.parent, endpoint)
+    def loadProfile(self, service):
+        if service.stdioConfig:
+            return STDIOProfile.parse(json.loads(service.stdioConfig))
 
-    def _prepareEndpoint(self, endpoint, upstreamSecretFile):
+        return STDIOProfile.load(self._path.parent, service.endpoint)
+
+    def editorData(self, name):
+        with self._connect() as connection:
+            service = self._require(connection, name)
+            if not service.stdioConfig:
+                raise ValueError('No managed stdio settings for this service')
+
+            return STDIOProfile.editorData(service.stdioConfig)
+
+    def _prepareEndpoint(self, endpoint, upstreamSecretFile, stdio, previous=None):
+        if stdio is not None:
+            if endpoint or upstreamSecretFile:
+                raise ValueError('Choose a single transport')
+
+            profile = STDIOProfile.parse(stdio, previous)
+            return STDIOProfile.MANAGED, None, profile.serialize()
+
         if STDIOProfile.matches(endpoint):
             if upstreamSecretFile is not None:
                 raise ValueError('Upstream HTTP credentials cannot be used with stdio')
 
-            self.loadProfile(endpoint)
-            return None
+            STDIOProfile.load(self._path.parent, endpoint)
+            return endpoint, None, None
 
         self.validateEndpoint(endpoint)
         if upstreamSecretFile is None:
-            return None
+            return endpoint, None, None
 
         secretPath = str(Path(upstreamSecretFile).expanduser().resolve())
         SecretFile.read(secretPath)
-        return secretPath
+        return endpoint, secretPath, None
 
     def _allocateName(self, connection):
         while True:
@@ -187,14 +210,14 @@ class Registry:
             if self._find(connection, name) is None:
                 return name
 
-    def register(self, name, endpoint, oauthEnabled=False, upstreamSecretFile=None, displayName=None):
+    def register(self, name, endpoint, oauthEnabled=False, upstreamSecretFile=None, displayName=None, stdio=None):
         if not isinstance(name, str):
             raise ValueError('URL slug must be a string')
         if name:
             self.validateName(name)
 
         label = self.validateDisplayName(displayName if displayName is not None else name)
-        secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
+        endpoint, secretPath, config = self._prepareEndpoint(endpoint, upstreamSecretFile, stdio)
 
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
@@ -202,7 +225,7 @@ class Registry:
 
             existing = self._find(connection, name)
             if existing is not None:
-                if (not existing.retired and existing.endpoint == endpoint and
+                if (not existing.retired and existing.endpoint == endpoint and existing.stdioConfig == config and
                         existing.upstreamSecretFile == secretPath and existing.oauthEnabled == oauthEnabled and
                         (displayName is None or existing.displayName == label)):
                     return existing
@@ -210,17 +233,20 @@ class Registry:
 
             connection.execute('''INSERT INTO services
                                (serviceID, name, endpoint, enabled, retired, oauthEnabled, upstreamSecretFile,
-                                tokenHash, tokenExpiry, displayName) VALUES (?, ?, ?, 1, 0, ?, ?, NULL, NULL, ?)''',
-                               (uuid.uuid4().hex, name, endpoint, oauthEnabled, secretPath, label))
+                                tokenHash, tokenExpiry, displayName, stdioConfig)
+                               VALUES (?, ?, ?, 1, 0, ?, ?, NULL, NULL, ?, ?)''',
+                               (uuid.uuid4().hex, name, endpoint, oauthEnabled, secretPath, label, config))
             return self._require(connection, name)
 
-    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None):
+    def update(self, name, endpoint, upstreamSecretFile=None, displayName=None, stdio=None):
         label = self.validateDisplayName(displayName) if displayName is not None else None
-        secretPath = self._prepareEndpoint(endpoint, upstreamSecretFile)
 
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
+
+            endpoint, secretPath, config = self._prepareEndpoint(endpoint, upstreamSecretFile, stdio,
+                                                                  service.stdioConfig)
 
             if STDIOProfile.matches(endpoint):
                 if connection.execute('SELECT 1 FROM publicRoutes WHERE serviceID = ?', (service.serviceID,)).fetchone():
@@ -228,9 +254,10 @@ class Registry:
             elif secretPath is None:
                 secretPath = service.upstreamSecretFile
 
-            connection.execute('''UPDATE services SET endpoint = ?, upstreamSecretFile = ?, displayName = ?
+            connection.execute('''UPDATE services SET endpoint = ?, upstreamSecretFile = ?, stdioConfig = ?,
+                                  displayName = ?
                                   WHERE name = ?''',
-                               (endpoint, secretPath, label if label is not None else service.displayName, name))
+                               (endpoint, secretPath, config, label if label is not None else service.displayName, name))
             return self._require(connection, name)
 
     def publishRoute(self, name, path, upstreamPath=None, requestsPerMinute=None):
@@ -289,7 +316,8 @@ class Registry:
         with self._connect() as connection:
             connection.execute('BEGIN IMMEDIATE')
             service = self._require(connection, name)
-            connection.execute('''UPDATE services SET retired = 1, enabled = 0, tokenHash = NULL,
+            connection.execute('''UPDATE services SET retired = 1, enabled = 0, stdioConfig = NULL,
+                                  tokenHash = NULL,
                                   tokenExpiry = NULL WHERE name = ?''', (name,))
             connection.execute('DELETE FROM publicRoutes WHERE serviceID = ?', (service.serviceID,))
 

@@ -25,19 +25,7 @@ An operator who already owns a public HTTPS endpoint can use the manual configur
 
 For an HTTP service, start a local server using Streamable HTTP, the MCP transport that exchanges JSON-RPC messages over HTTP and can stream responses using Server-Sent Events (SSE).
 
-For a stdio server, create `stdio/mail.json` inside the [private gateway data directory](Deployment.md#2-native-runtime-and-storage). Use the absolute path of your installed executable. For example, after running `protonmail-mcp login` locally as the gateway user, a profile for that third-party program might contain
-
-```json
-{
-  "command": "/usr/local/bin/protonmail-mcp",
-  "args": [],
-  "env": {}
-}
-```
-
-Replace the path for your system. Windows paths in JSON need escaped backslashes. Each optional argument is a separate string. Keep secrets in the program's credential store and check that the background user can unlock it. See [stdio security](Security.md#stdio-profiles) and [session behavior](Gateway.md#stdio-sessions).
-
-Register with `mcp-gateway register mail stdio:mail` and run `mcp-gateway token-issue mail`, or use the browser below. Registration validates the profile. The first authorized initialization launches the program.
+For a stdio server, install the program on the gateway computer. Complete any sign-in required by that program as the gateway user. For example, a Proton Mail MCP that uses a local credential store needs access to that store when the gateway runs in the background.
 
 In **Registered MCP servers**, select **Register MCP** and fill in:
 
@@ -45,7 +33,11 @@ In **Registered MCP servers**, select **Register MCP** and fill in:
 |---|---|
 | Display name | A memorable name in any supported language |
 | URL slug | Optional stable path identifier |
-| Local MCP endpoint | Complete loopback URL including port and path, or `stdio:mail` |
+| Transport | **stdio · Local program** for an executable, **HTTP · Existing endpoint** for an existing server |
+| Absolute executable path | For stdio, the installed executable, such as `/usr/local/bin/protonmail-mcp` or `C:\Tools\protonmail-mcp.exe` |
+| Arguments | For stdio, add one row per argument. Leave this empty if the program runs without arguments. Paths containing spaces stay in one row without extra quotes. |
+| Environment variables | For stdio, add only overrides required by the program. See [storage and trust](Security.md#stdio-profiles). |
+| Local MCP endpoint | For HTTP, the complete loopback URL including port and path |
 | Upstream bearer credential file | HTTP only. Leave blank for stdio |
 
 Select **Register** and copy the public URL from the new entry. See [Gateway](Gateway.md#2-service-identity) for the identity and endpoint rules.
@@ -76,7 +68,9 @@ Use the credential file path from the actual installation. The remote AI client 
 
 ## 4. Manage a published service
 
-Use **Edit** to change the display name, upstream endpoint, or upstream credential file. Use **Publish API path** when a local service asks to publish a path of its own API for callers without a gateway credential; see [Published API paths](Gateway.md#6-published-api-paths). Use **Disable** or **Enable** to control remote access, **Revoke token** to withdraw the static credential, and **Unregister** to retire the service. See [Gateway](Gateway.md) and [Security](Security.md) for lifecycle and authorization semantics.
+Use **Edit** to change the display name or connection settings. For a managed stdio service, edit the command and argument rows directly. Leave an existing variable value blank to retain it, enter a replacement, or remove its row to delete it. Save and reconnect the client to start a new session. The URL and remote credential stay the same. Unregistering clears the managed launch configuration.
+
+Use **Publish API path** when a local service asks to publish a path of its own API for callers without a gateway credential; see [Published API paths](Gateway.md#6-published-api-paths). Use **Disable** or **Enable** to control remote access, **Revoke token** to withdraw the static credential, and **Unregister** to retire the service. See [Gateway](Gateway.md) and [Security](Security.md) for lifecycle and authorization semantics.
 
 The gateway options also provide **Remove service**, which stops the background gateway and removes its automatic startup registration. Management remains available for reinstalling the service. See [Deployment](Deployment.md) for operational procedures.
 
@@ -95,3 +89,19 @@ mcp-gateway list
 Use an empty slug argument to allocate a permanent slug automatically. Use `mcp-gateway --help` for available commands. The global `--data-dir` option selects a private data directory and precedes the command.
 
 For interactive OAuth consent, follow [Security: External OAuth integration](Security.md#3-external-oauth-integration). Before delivering a device, complete the [deployment verification](Deployment.md#3-delivery-verification).
+
+### File-based stdio registration
+
+For file-based CLI automation, create `stdio/mail.json` inside the [private gateway data directory](Deployment.md#2-native-runtime-and-storage). Use the absolute path of your installed executable. For example, after running `protonmail-mcp login` locally as the gateway user, a profile for that third-party program might contain
+
+```json
+{
+  "command": "/usr/local/bin/protonmail-mcp",
+  "args": [],
+  "env": {}
+}
+```
+
+Replace the path for your system. Windows paths in JSON need escaped backslashes. Each optional argument is a separate string. Keep secrets in the program's credential store and check that the background user can unlock it. See [stdio security](Security.md#stdio-profiles) and [session behavior](Gateway.md#stdio-sessions).
+
+Register with `mcp-gateway register mail stdio:mail` and run `mcp-gateway token-issue mail`. Registration validates the profile. The first authorized initialization launches the program.

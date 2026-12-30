@@ -96,7 +96,9 @@ References: [MCP Authorization](https://modelcontextprotocol.io/specification/20
 
 ## Stdio profiles
 
-Treat a launch profile as executable code. Restrict write access to the gateway operator and use trusted executables. The profile name begins with a lowercase letter or digit and contains at most 63 lowercase letters, digits and hyphens. The registry stores the profile reference. The local file supplies the absolute executable path, argument list and environment overrides.
+Protect the management key like local program execution access. An authenticated administrator can select a trusted local executable and supply arguments and environment overrides. The gateway launches it only on authorized initialization. The browser saves these settings in the private SQLite registry. Environment values are stored in plaintext. Use the program's credential store for secrets. The service list omits the launch settings. The authenticated local editor returns the executable, arguments and variable names. It never returns saved environment values.
+
+Operators using file-based profiles should restrict write access to the gateway operator. A file profile name begins with a lowercase letter or digit and contains at most 63 lowercase letters, digits and hyphens. The registry stores its reference. Unregistering a service leaves externally maintained files alone.
 
 The process runs as the gateway user with access to that user's files. The gateway starts it directly without a shell. It passes selected system, user, temporary directory and desktop session variables plus explicit profile overrides. Public request headers and the gateway bearer token are excluded. Child stderr is discarded. Keep credentials out of arguments and profile files.
 

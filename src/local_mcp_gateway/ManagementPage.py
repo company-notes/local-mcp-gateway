@@ -64,8 +64,21 @@ class ManagementPage:
 <form id="registerForm"><label><span data-i18n="displayName">Display name</span><input id="displayName" required maxlength="120" data-i18n-placeholder="displayNamePlaceholder"></label>
 <label><span data-i18n="routeSlug">URL slug (optional)</span><input id="serviceName" maxlength="63" pattern="[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?" placeholder="desktop-intervention"></label>
 <p data-i18n="routeSlugHelp">Use lowercase letters, digits or hyphens, or leave blank to generate a permanent route.</p>
+<label><span data-i18n="transport">Transport</span>
+<select id="transport"><option value="http" data-i18n="httpChoice">HTTP</option><option value="stdio" data-i18n="stdioChoice">stdio</option><option value="file" data-i18n="fileChoice">stdio profile</option></select></label>
+<fieldset id="httpFields">
 <label><span data-i18n="localEndpoint">Local MCP endpoint</span><input id="endpoint" type="text" required placeholder="http://127.0.0.1:8765/mcp/"></label>
 <label><span data-i18n="upstreamSecret">Upstream bearer credential file (optional)</span><input id="upstreamSecretFile" placeholder="Absolute path to local token file" data-i18n-placeholder="upstreamPlaceholder"></label>
+</fieldset>
+<fieldset id="stdioFields" hidden disabled>
+<label><span data-i18n="executable">Executable path</span><input id="stdioCommand" required autocomplete="off" placeholder="/usr/local/bin/protonmail-mcp"></label>
+<p data-i18n="launchHelp"></p>
+<div class="launchHeading"><strong data-i18n="arguments"></strong><button class="secondary" type="button" id="addArgument" data-i18n="addArgument"></button></div>
+<div id="stdioArguments"></div>
+<div class="launchHeading"><strong data-i18n="environment"></strong><button class="secondary" type="button" id="addVariable" data-i18n="addVariable"></button></div>
+<div id="stdioEnvironment"></div>
+<p class="local" data-i18n="variableHelp"></p>
+</fieldset>
 <label class="check"><input id="oauthEnabled" type="checkbox"> <span data-i18n="enableOAuth">Enable OAuth (requires configured provider)</span></label>
 <div class="actions"><button id="saveService" data-i18n="register">Register</button><button id="cancelService" type="button" class="secondary"><span data-i18n="cancel">Cancel</span></button></div></form></section>
 <section id="routePanel" hidden><h2><span data-i18n="publishPath">Publish API path</span> · <span id="routeService"></span></h2><p><span data-i18n="publishPathHelp">The gateway forwards this path to the service as the caller sent it, without the gateway credential. The service checks any credential it requires.</span></p>
@@ -93,6 +106,10 @@ section{background:#fff;border:1px solid #dce2ea;border-radius:12px;padding:24px
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button{font:inherit;font-weight:600;background:#174c86;color:white;border:1px solid #174c86;border-radius:7px;padding:9px 14px;cursor:pointer}
 button.secondary{background:white;color:#24354b;border-color:#cbd5e1}button.danger{background:white;color:#a22d32;border-color:#e1b7b7}button:disabled{opacity:.5;cursor:wait}
 label{display:block;font-weight:600;margin:12px 0}input,select{display:block;width:100%;padding:10px;border:1px solid #bdc8d6;border-radius:7px;font:inherit;color:#172334;margin-top:5px}
+#registerForm fieldset{border:0;min-width:0;padding:0;margin:0}
+.launchHeading,.launchRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;flex-wrap:wrap}
+.launchHeading{border-top:1px solid #e2e8f0;padding-top:12px}.launchRow input{flex:1 1 175px;min-width:0;margin:0}
+.launchRow input[readonly]{background:#f3f5f8}.launchHeading button,.launchRow button{font-size:14px;padding:7px 12px}
 label.check{display:flex;align-items:center;gap:10px}label.check input{width:auto;margin:0}details{margin:18px 0}summary{cursor:pointer}
 .service{border-top:1px solid #e2e8f0;padding:18px 0}.service:last-child{padding-bottom:0}.serviceName{font-size:18px;font-weight:700}.status{font-size:13px;font-weight:600;color:#526174}
 .url{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:8px 0;color:#174c86}.route{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.route .url{flex:1}.local{color:#64748b;font-size:13px;overflow-wrap:anywhere}
@@ -101,6 +118,118 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:aut
 @media(max-width:640px){.brand span{display:none}main{padding:16px}section{padding:16px}header{padding:16px}}
 """
     _JS = """'use strict';
+class TransportEditor {
+    constructor(ui) {
+        this.ui = ui;
+        this.selector = ui.element('transport');
+        this.arguments = ui.element('stdioArguments');
+        this.environment = ui.element('stdioEnvironment');
+        this.command = ui.element('stdioCommand');
+        this.endpoint = ui.element('endpoint');
+        this.secret = ui.element('upstreamSecretFile');
+    }
+
+    isManaged(service) {
+        return service?.upstream_endpoint === 'stdio:@local';
+    }
+
+    selectTransport() {
+        const local = this.selector.value === 'stdio';
+        this.secret.disabled = this.selector.value !== 'http';
+        this.secret.closest('label').hidden = this.secret.disabled;
+        for (const [id, active] of [['httpFields', !local], ['stdioFields', local]]) {
+            const fields = this.ui.element(id);
+            fields.hidden = !active;
+            fields.disabled = !active;
+        }
+    }
+
+    input(label, value, secret = false) {
+        const field = document.createElement('input');
+        field.type = secret ? 'password' : 'text';
+        field.autocomplete = secret ? 'new-password' : 'off';
+        field.dataset.i18nPlaceholder = label;
+        field.dataset.i18nAria = label;
+        field.placeholder = this.ui.t(label);
+        field.setAttribute('aria-label', field.placeholder);
+        field.value = value;
+        return field;
+    }
+
+    append(container, ...inputs) {
+        const row = document.createElement('div');
+        row.className = 'launchRow';
+        const remove = this.ui.action(this.ui.t('removeRow'), () => row.remove());
+        remove.type = 'button';
+        remove.dataset.i18n = 'removeRow';
+        row.append(...inputs, remove);
+        container.append(row);
+        return inputs[0];
+    }
+
+    addArgument(value = '') {
+        return this.append(this.arguments, this.input('argumentValue', value));
+    }
+
+    addVariable(name = '') {
+        const key = this.input('variableName', name);
+        key.required = true;
+        key.readOnly = Boolean(name);
+        const value = this.input(name ? 'keepValue' : 'variableValue', '', true);
+        return this.append(this.environment, key, value);
+    }
+
+    bind() {
+        this.ui.bind('transport', 'change', () => this.selectTransport());
+        this.ui.bind('addArgument', 'click', () => this.addArgument().focus());
+        this.ui.bind('addVariable', 'click', () => this.addVariable().focus());
+    }
+
+    clear() {
+        this.arguments.replaceChildren();
+        this.environment.replaceChildren();
+        this.command.value = '';
+    }
+
+    load(service, profile) {
+        this.clear();
+        const file = !profile && service?.upstream_endpoint.startsWith('stdio:');
+        this.selector.querySelector('[value="file"]').hidden = !file;
+        this.selector.value = profile ? 'stdio' : (file ? 'file' : 'http');
+        this.selectTransport();
+        if (!profile) {
+            this.endpoint.value = service?.upstream_endpoint || '';
+            return;
+        }
+
+        this.command.value = profile.command;
+        for (const arg of profile.args) {
+            this.addArgument(arg);
+        }
+        for (const name of profile.variables) {
+            this.addVariable(name);
+        }
+    }
+
+    values() {
+        if (this.selector.value !== 'stdio') {
+            return {endpoint: this.endpoint.value.trim(), upstreamSecretFile: this.secret.disabled ? '' : this.secret.value.trim()};
+        }
+
+        const args = Array.from(this.arguments.querySelectorAll('input'), field => field.value);
+        const env = Object.create(null);
+        for (const row of this.environment.children) {
+            const [key, value] = row.querySelectorAll('input');
+            if (Object.hasOwn(env, key.value)) {
+                throw new Error(this.ui.t('duplicateVariable'));
+            }
+            env[key.value] = key.readOnly && !value.value ? null : value.value;
+        }
+
+        return {stdio: {command: this.command.value.trim(), args, env}};
+    }
+}
+
 class ManagementUI {
     constructor() {
         this.key = sessionStorage.getItem('managementKey') || '';
@@ -110,6 +239,7 @@ class ManagementUI {
         this.state = null;
         this.providers = [];
         this.localization = new ManagementLocalization();
+        this.transport = new TransportEditor(this);
     }
 
     t(key, values) {
@@ -335,7 +465,9 @@ class ManagementUI {
                         this.text('span', (service.enabled ? this.t('enabled') : this.t('disabled')) +
                                   (service.oauth_enabled ? ' · OAuth' : ' · Bearer'), 'status'));
             const url = this.text('p', service.public_url, 'url');
-            const local = this.text('p', this.t('upstream', {endpoint: service.upstream_endpoint}), 'local');
+            const endpoint = this.transport.isManaged(service)
+                ? this.t('stdioChoice') : service.upstream_endpoint;
+            const local = this.text('p', this.t('upstream', {endpoint}), 'local');
             const buttons = this.text('div', '', 'actions');
             const path = 'services/' + encodeURIComponent(service.name);
             buttons.append(this.action(this.t('copyURL'), () => this.copy(service.public_url)),
@@ -390,9 +522,12 @@ class ManagementUI {
         this.element('routePanel').scrollIntoView({block: 'nearest'});
     }
 
-    showRegistration(service = null) {
+    async showRegistration(service = null) {
+        const profile = this.transport.isManaged(service)
+            ? await this.request('services/' + encodeURIComponent(service.name) + '/stdio') : null;
         this.editing = service;
         this.element('registerForm').reset();
+        this.transport.load(service, profile);
         this.element('serviceName').readOnly = Boolean(service);
         this.element('displayName').value = service ? service.display_name : '';
         this.element('oauthEnabled').disabled = Boolean(service) || !this.state.oauthConfigured;
@@ -400,12 +535,16 @@ class ManagementUI {
         this.element('saveService').textContent = service ? this.t('saveChanges') : this.t('register');
         if (service) {
             this.element('serviceName').value = service.name;
-            this.element('endpoint').value = service.upstream_endpoint;
             this.element('oauthEnabled').checked = service.oauth_enabled;
         }
 
         this.element('registerPanel').hidden = false;
         this.element('registerPanel').scrollIntoView({block: 'nearest'});
+    }
+
+    closeRegistration() {
+        this.element('registerPanel').hidden = true;
+        this.transport.clear();
     }
 
     async change(path, method, data) {
@@ -510,20 +649,20 @@ class ManagementUI {
             const data = {publicURL: this.element('publicURL').value.trim(), ...this.gatewayOptions()};
             await this.change('configuration', 'PUT', data);
         });
+        this.transport.bind();
         this.bind('addService', 'click', () => this.showRegistration());
-        this.bind('cancelService', 'click', () => { this.element('registerPanel').hidden = true; });
+        this.bind('cancelService', 'click', () => this.closeRegistration());
         this.bind('registerForm', 'submit', async () => {
             const data = {name: this.element('serviceName').value.trim(),
                           displayName: this.element('displayName').value.trim(),
-                          endpoint: this.element('endpoint').value.trim(),
-                          upstreamSecretFile: this.element('upstreamSecretFile').value.trim(),
+                          ...this.transport.values(),
                           oauth: this.element('oauthEnabled').checked};
             if (this.editing) {
                 await this.change('services/' + encodeURIComponent(this.editing.name), 'PATCH', data);
             } else {
                 await this.change('services', 'POST', data);
             }
-            this.element('registerPanel').hidden = true;
+            this.closeRegistration();
         });
         this.bind('cancelRoute', 'click', () => { this.element('routePanel').hidden = true; });
         this.bind('routeForm', 'submit', async () => {

@@ -36,8 +36,8 @@ Default private data directory:
 | Path within the data directory | Purpose |
 |---|---|
 | `config.json` | Canonical public origin, data port, gateway limits and optional OAuth configuration |
-| `stdio/<profile>.json` | Private launch settings for a local stdio server |
-| `registry.sqlite3` | Durable service records, credential hashes and expirations |
+| `stdio/<profile>.json` | Optional operator-managed profile for CLI registration |
+| `registry.sqlite3` | Durable service records, managed stdio launch settings, credential hashes and expirations |
 | `gateway.log` | Gateway operational log |
 | `management.log` | Local control-plane log |
 | `providers/cloudflare/Device.json` | Persistent Cloudflare device identity |

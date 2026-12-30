@@ -31,7 +31,7 @@ The public URL follows `https://<device-hostname>/<url-slug>/mcp`. The device ho
 | Service ID | Permanent internal unique identifier |
 | Display name | Mutable Unicode label, 1–120 printable characters; labels can repeat |
 | URL slug | Immutable, device-unique path identifier, 1–63 lowercase ASCII letters, digits, or hyphens; begins and ends with a letter or digit |
-| Upstream endpoint | Complete explicit loopback HTTP URL with port and path; accepts 127.0.0.1 or ::1. A local process uses `stdio:<profile>` |
+| Upstream endpoint | Complete explicit loopback HTTP URL with port and path; accepts 127.0.0.1 or ::1. The browser manages `stdio:@local` settings directly. File-based services use `stdio:<profile>` |
 | Enabled | Controls whether authorized remote requests can be forwarded |
 | Authorization | Service bearer credential and optional OAuth setting |
 | Upstream credential | Reference to a private credential file for the local MCP server |
@@ -59,7 +59,7 @@ The gateway accepts a single JSON-RPC request or notification per POST. An autho
 
 The gateway reads newline-delimited JSON from stdout and returns one JSON response per call. This mode supports request/response tools. GET streams return 405, server notifications are discarded and server-initiated requests receive JSON-RPC error -32601. Use native HTTP upstreams for streaming or bidirectional clients.
 
-Sessions expire after 30 idle minutes. A sweep every five seconds retires idle sessions and inactive sessions whose registry record changed. The maximum is four sessions per service and 32 per gateway. Each new session reloads its local profile. A failed process ends the session. Reinitialize after a 404 and check the outcome of any interrupted tool call before retrying. The gateway never replays a call.
+Sessions expire after 30 idle minutes. A sweep every five seconds retires idle sessions and inactive sessions whose registry record changed. The maximum is four sessions per service and 32 per gateway. Each new session loads the saved launch settings. Editing managed settings invalidates prior sessions. A failed process ends the session. Reinitialize after a 404 and check the outcome of any interrupted tool call before retrying. The gateway never replays a call.
 
 Stdio services cannot publish anonymous HTTP paths. Remove existing paths before switching an HTTP registration to stdio. The switch clears the upstream HTTP credential reference.
 

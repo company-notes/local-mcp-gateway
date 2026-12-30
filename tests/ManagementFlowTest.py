@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
+import sys
 
 from tests.ManagementTestBase import ManagementBrowserTestBase
 from tests.fixtures.MCPServer import MCPServer
@@ -60,6 +61,32 @@ class ManagementFlowTest(ManagementBrowserTestBase):
             self.page.confirm()
             self.page.waitForText('gatewayStatus', 'Background service not installed')
             self.assertGatewayStopped()
+
+    def testManageSTDIOInBrowser(self):
+        self.page.open(self.managementURL, self.key)
+        self.page.configure(self.publicURL, self.port)
+
+        args = [str(self.sdkFixture), '0', 'first server', str(self.directory / 'mail.pid')]
+        self.page.registerSTDIO('mail', sys.executable, args, {'PYTHONPATH': os.environ.get('PYTHONPATH', '')})
+
+        self.assertFalse((self.dataDir / 'stdio').exists(), 'Registration needs no profile file')
+
+        token = self.page.issueToken('mail')
+        self.page.click('closeToken')
+        self.startGateway()
+        self.assertEqual(self.callSDKTool('mail', token), 'first server')
+
+        self.page.reload()
+        self.page.serviceAction('mail', 'Edit')
+        self.assertEqual(self.page.visible('stdioCommand').get_attribute('value'), sys.executable)
+        self.page.editArgument(2, 'edited server')
+        self.page.saveRegistration('mail')
+
+        self.assertEqual(self.callSDKTool('mail', token), 'edited server')
+
+        self.page.serviceAction('mail', 'Unregister', confirm=True)
+        self.page.waitForText('serviceCount', '(0)')
+        self.assertEqual(json.loads(self.cli('list')), [])
 
     def testRegisterSTDIOProfile(self):
         self.createSTDIOProfile('mail')
